@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --background: #f8fafc;
+    --foreground: #0f172a;
+  }
+
+  html,
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes nfc-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.animate-nfc-ring {
+  animation: nfc-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-nfc-ring-delayed {
+  animation: nfc-pulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) 0.65s infinite;
+}
+
+@keyframes scan-flash {
+  0% {
+    background-color: #ccfbf1;
+    transform: scale(1.015);
+  }
+  100% {
+    background-color: #ffffff;
+    transform: scale(1);
+  }
+}
+
+.animate-scan-flash {
+  animation: scan-flash 0.55s ease-out;
+}
+
+/* Regras de impressão A4 para etiquetas de código de barras */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .barcode-label-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
