@@ -14,16 +14,20 @@ import {
   Tablet,
   Sparkles,
   CheckCircle2,
+  Palette,
 } from "lucide-react";
 import { PinModal, ADMIN_AUTH_KEY } from "@/components/PinModal";
+import { StoreLogoBox } from "@/components/StoreLogoBox";
 import { SupabaseBanner } from "@/components/SupabaseBanner";
 import { useWebNFC } from "@/hooks/useWebNFC";
+import { useStoreSettings } from "@/hooks/useStoreSettings";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 export default function HomePage() {
   const router = useRouter();
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const { isSupported: isNfcSupported } = useWebNFC();
+  const { settings } = useStoreSettings();
 
   const handleOpenAdmin = () => {
     if (typeof window !== "undefined" && sessionStorage.getItem(ADMIN_AUTH_KEY) === "ok") {
@@ -41,16 +45,23 @@ export default function HomePage() {
         {/* Cabeçalho */}
         <header className="mb-8 flex flex-col items-start justify-between gap-4 sm:mb-10 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white shadow-lg shadow-teal-600/25">
-              <ShoppingCart className="h-7 w-7" />
-            </div>
+            {settings.logo_data_url ? (
+              <StoreLogoBox settings={settings} size="md" className="shrink-0" />
+            ) : (
+              <div
+                style={{ backgroundColor: settings.primary_color }}
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-3xl text-white shadow-lg"
+              >
+                <ShoppingCart className="h-7 w-7" />
+              </div>
+            )}
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-bold text-teal-800">
                 <Sparkles className="h-3.5 w-3.5" />
                 PDV + NFC NTAG215 + Realtime
               </div>
               <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                Mini Mercado &amp; Banco Infantil
+                {settings.store_name}
               </h1>
             </div>
           </div>
@@ -223,8 +234,38 @@ export default function HomePage() {
           </button>
         </section>
 
+        {/* Card de Personalização da Loja / Tela de Venda */}
+        <section className="mt-6">
+          <Link
+            href="/personalizar"
+            className="group flex flex-col items-start justify-between gap-4 rounded-3xl border border-pink-200/80 bg-gradient-to-r from-white via-pink-50/40 to-rose-50/60 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-pink-400 hover:shadow-md sm:flex-row sm:items-center"
+          >
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 text-white shadow-md shadow-pink-600/20">
+                <Palette className="h-7 w-7" />
+              </div>
+              <div>
+                <span className="inline-block rounded-full bg-pink-100 px-2.5 py-0.5 text-[11px] font-bold text-pink-700">
+                  ESTÚDIO VISUAL
+                </span>
+                <h2 className="mt-1 text-lg font-extrabold text-slate-900">
+                  Personalizar Mercadinho (Logo, Cores &amp; Tela de Venda)
+                </h2>
+                <p className="text-xs text-slate-600 sm:text-sm">
+                  Envie a logo do seu mercadinho, escolha temas de supermercado, mude as cores do caixa e personalize as frases com prévia ao vivo.
+                </p>
+              </div>
+            </div>
+
+            <span className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-pink-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition group-hover:bg-pink-700 sm:text-sm">
+              Personalizar
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </span>
+          </Link>
+        </section>
+
         {/* Dica de uso multi-aparelho */}
-        <section className="mt-8 rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm">
+        <section className="mt-5 rounded-3xl border border-slate-200 bg-white/90 p-5 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">

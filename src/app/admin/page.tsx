@@ -9,6 +9,7 @@ import {
   Landmark,
   LogOut,
   Nfc,
+  Palette,
   Receipt,
 } from "lucide-react";
 import { ADMIN_AUTH_KEY, PinModal } from "@/components/PinModal";
@@ -88,14 +89,24 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleLock}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700"
-          >
-            <LogOut className="h-4 w-4" />
-            Bloquear
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/personalizar"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-3 py-2 text-xs font-extrabold text-pink-700 transition hover:bg-pink-100"
+            >
+              <Palette className="h-4 w-4" />
+              <span className="hidden sm:inline">Personalizar PDV</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleLock}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700"
+            >
+              <LogOut className="h-4 w-4" />
+              Bloquear
+            </button>
+          </div>
         </div>
 
         {/* Navegação das 3 Abas */}
