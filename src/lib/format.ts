@@ -42,6 +42,27 @@ export function generateValidEAN13(): string {
   return `${body}${checkDigit}`;
 }
 
+/** Gera um código numérico curto aleatório de 6 dígitos (fácil de digitar) */
+export function generateShortProductCode(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+/** Gera um código aleatório garantindo que não repita códigos já cadastrados */
+export function generateUniqueBarcode(
+  existingBarcodes: string[],
+  mode: "ean13" | "short" = "ean13"
+): string {
+  const existingSet = new Set(existingBarcodes.map((c) => c.trim()));
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const candidate =
+      mode === "short" ? generateShortProductCode() : generateValidEAN13();
+    if (!existingSet.has(candidate)) {
+      return candidate;
+    }
+  }
+  return mode === "short" ? generateShortProductCode() : generateValidEAN13();
+}
+
 export function calculateEAN13CheckDigit(first12Digits: string): number {
   const digits = first12Digits.replace(/\D/g, "").slice(0, 12);
   let sum = 0;

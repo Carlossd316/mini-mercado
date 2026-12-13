@@ -16,6 +16,7 @@ import {
   Search,
   ShoppingBag,
   ShoppingCart,
+  Shuffle,
   Smartphone,
   Sparkles,
   Trash2,
@@ -29,6 +30,7 @@ import { supabase } from "@/lib/supabase";
 import {
   formatBRL,
   generatePairingCode,
+  generateUniqueBarcode,
   normalizeNfcUid,
 } from "@/lib/format";
 import {
@@ -1457,12 +1459,31 @@ export default function CaixaPage() {
                 <label className="block text-xs font-bold uppercase text-slate-500">
                   Código de Barras
                 </label>
-                <input
-                  type="text"
-                  value={unknownBarcode}
-                  disabled
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2.5 font-mono text-sm font-bold text-slate-700"
-                />
+                <div className="mt-1 flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={unknownBarcode}
+                    onChange={(e) => setUnknownBarcode(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-mono text-sm font-bold text-slate-900 focus:border-teal-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSound();
+                      setUnknownBarcode(
+                        generateUniqueBarcode(
+                          products.map((p) => p.barcode),
+                          "ean13"
+                        )
+                      );
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-teal-700"
+                  >
+                    <Shuffle className="h-3.5 w-3.5" />
+                    Aleatório
+                  </button>
+                </div>
               </div>
 
               <div>

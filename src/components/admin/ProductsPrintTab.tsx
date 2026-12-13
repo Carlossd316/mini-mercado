@@ -9,6 +9,7 @@ import {
   PackagePlus,
   Plus,
   Printer,
+  Shuffle,
   Sparkles,
   Trash2,
   Wand2,
@@ -17,7 +18,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import {
   formatBRL,
-  generateValidEAN13,
+  generateUniqueBarcode,
   SAMPLE_PRODUCTS,
 } from "@/lib/format";
 import { playApprovedSound, playTapSound } from "@/lib/sound";
@@ -222,9 +223,9 @@ export function ProductsPrintTab() {
             onSubmit={handleSaveProduct}
             className="grid grid-cols-1 gap-3 sm:grid-cols-12"
           >
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-5">
               <label className="block text-[11px] font-bold uppercase text-slate-500">
-                Código de Barras (EAN-13)
+                Número do Código de Barras
               </label>
               <div className="mt-1 flex gap-1.5">
                 <input
@@ -232,25 +233,64 @@ export function ProductsPrintTab() {
                   required
                   value={barcode}
                   onChange={(e) => setBarcode(e.target.value)}
-                  placeholder="789..."
+                  placeholder="Digite, bipe ou clique em Gerar Aleatório"
                   className="w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono text-sm font-bold focus:border-teal-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => {
                     playTapSound();
-                    setBarcode(generateValidEAN13());
+                    setBarcode(
+                      generateUniqueBarcode(
+                        products.map((p) => p.barcode),
+                        "ean13"
+                      )
+                    );
                   }}
-                  title="Gerar código EAN-13 válido aleatório"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-700 border border-teal-200 hover:bg-teal-100"
+                  title="Gerar um código novo e aleatório (EAN-13)"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-700 active:scale-95"
                 >
-                  <Wand2 className="h-4 w-4" />
-                  EAN-13
+                  <Shuffle className="h-4 w-4" />
+                  Gerar Aleatório
+                </button>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSound();
+                    setBarcode(
+                      generateUniqueBarcode(
+                        products.map((p) => p.barcode),
+                        "ean13"
+                      )
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2 py-1 text-[11px] font-bold text-teal-700 border border-teal-200 hover:bg-teal-100"
+                >
+                  <Wand2 className="h-3 w-3" />
+                  EAN-13 (13 dígitos)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSound();
+                    setBarcode(
+                      generateUniqueBarcode(
+                        products.map((p) => p.barcode),
+                        "short"
+                      )
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700 border border-slate-200 hover:bg-slate-200"
+                >
+                  <Shuffle className="h-3 w-3" />
+                  Código Curto (6 dígitos)
                 </button>
               </div>
             </div>
 
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-3">
               <label className="block text-[11px] font-bold uppercase text-slate-500">
                 Nome do Produto
               </label>
@@ -292,6 +332,23 @@ export function ProductsPrintTab() {
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-teal-500 focus:outline-none"
               />
             </div>
+
+            {/* Prévia instantânea do código de barras gerado/digitado */}
+            {barcode.trim().length >= 4 && (
+              <div className="sm:col-span-12 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-2">
+                <span className="text-xs font-bold text-slate-600">
+                  Prévia da etiqueta gerada:
+                </span>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white px-2 py-1">
+                  <BarcodeSvg
+                    value={barcode.trim()}
+                    height={32}
+                    width={1.35}
+                    fontSize={11}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 sm:col-span-12 pt-1">
               {editingId && (
