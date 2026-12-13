@@ -92,6 +92,9 @@ export default function CaixaPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const cartRef = useRef<CartItem[]>([]);
   cartRef.current = cart;
+  const cartListRef = useRef<HTMLUListElement | null>(null);
+  const cartItemRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const [mobilePanel, setMobilePanel] = useState<"cart" | "catalog">("cart");
 
   // Cadastro rápido de produto não encontrado
   const [quickRegisterOpen, setQuickRegisterOpen] = useState(false);
@@ -232,9 +235,24 @@ export default function CaixaPage() {
         next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
         return next;
       }
-      return [{ product, quantity: 1 }, ...prev];
+      // Adiciona no final como fita de cupom de supermercado real
+      return [...prev, { product, quantity: 1 }];
     });
   }, []);
+
+  // Rola automaticamente a lista de itens do carrinho conforme novos itens são passados
+  useEffect(() => {
+    if (!lastScannedItem) return;
+    const itemEl = cartItemRefs.current[lastScannedItem.product.id];
+    if (itemEl) {
+      itemEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else if (cartListRef.current) {
+      cartListRef.current.scrollTo({
+        top: cartListRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+  }, [lastScannedItem, cart.length]);
 
   const updateCartQuantity = (productId: string, delta: number) => {
     playTapSound();
@@ -704,66 +722,51 @@ export default function CaixaPage() {
   return (
     <div
       style={{ backgroundColor: settings.background_color }}
-      className="min-h-screen pb-8 transition-colors duration-200"
+      className="flex h-[100dvh] w-full flex-col overflow-hidden transition-colors duration-200"
     >
-      {/* Cabeçalho do PDV */}
+      {/* Cabeçalho compacto fixo do PDV */}
       <header
         style={{
           backgroundColor:
             settings.header_style === "solid"
               ? settings.primary_color
-              : "rgba(255,255,255,0.95)",
+              : "rgba(255,255,255,0.96)",
           color: headerIsDark ? "#ffffff" : "#0f172a",
         }}
-        className="sticky top-0 z-30 border-b border-black/10 backdrop-blur-md shadow-sm"
+        className="shrink-0 z-30 border-b border-black/10 backdrop-blur-md shadow-sm"
       >
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <Link
-                href="/"
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
-                  headerIsDark
-                    ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
-                }`}
-                title="Voltar ao Início"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Link>
-              <StoreLogoBox settings={settings} size="sm" className="shrink-0" />
-              <div className="min-w-0">
-                <h1 className="truncate text-lg font-extrabold sm:text-xl">
-                  {settings.store_name}
-                </h1>
-                <p
-                  className={`truncate text-xs font-medium ${
-                    headerIsDark ? "text-white/80" : "text-slate-500"
-                  }`}
-                >
-                  {settings.store_subtitle}
-                </p>
-              </div>
-            </div>
-
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
-              href="/personalizar"
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition lg:hidden ${
+              href="/"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                 headerIsDark
-                  ? "bg-white/15 text-white hover:bg-white/25"
-                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
               }`}
-              title="Personalizar Mercadinho"
+              title="Voltar ao Início"
             >
-              <Palette className="h-4 w-4" />
-              Personalizar
+              <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
             </Link>
+            <StoreLogoBox settings={settings} size="sm" className="shrink-0 !h-9 !w-9" />
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold leading-tight sm:text-lg">
+                {settings.store_name}
+              </h1>
+              <p
+                className={`hidden truncate text-[11px] font-medium sm:block ${
+                  headerIsDark ? "text-white/80" : "text-slate-500"
+                }`}
+              >
+                {settings.store_subtitle}
+              </p>
+            </div>
           </div>
 
           {/* Seletor de Modo de Cobrança + Botão Personalizar */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <div
-              className={`inline-flex rounded-2xl p-1 ${
+              className={`inline-flex rounded-xl p-0.5 sm:rounded-2xl sm:p-1 ${
                 headerIsDark ? "bg-black/20" : "bg-slate-100"
               }`}
             >
@@ -784,7 +787,7 @@ export default function CaixaPage() {
                       }
                     : undefined
                 }
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
                   billingMode === "local"
                     ? "shadow-sm"
                     : headerIsDark
@@ -792,13 +795,14 @@ export default function CaixaPage() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <CreditCard className="h-4 w-4" />
-                Usar este aparelho para cobrar
+                <CreditCard className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span className="hidden lg:inline">Usar este aparelho para cobrar</span>
+                <span className="lg:hidden">Local</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSelectBillingMode("external")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
                   billingMode === "external"
                     ? "bg-blue-600 text-white shadow-sm"
                     : headerIsDark
@@ -806,14 +810,15 @@ export default function CaixaPage() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <Smartphone className="h-4 w-4" />
-                Conectar Maquininha Externa
+                <Smartphone className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                <span className="hidden lg:inline">Conectar Maquininha Externa</span>
+                <span className="lg:hidden">Maquininha</span>
               </button>
             </div>
 
             <Link
               href="/personalizar"
-              className={`hidden items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition lg:inline-flex ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition sm:px-3 ${
                 headerIsDark
                   ? "bg-white/15 text-white hover:bg-white/25"
                   : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -821,26 +826,26 @@ export default function CaixaPage() {
               title="Personalizar Logo e Cores do Caixa"
             >
               <Palette className="h-4 w-4" />
-              Personalizar
+              <span className="hidden sm:inline">Personalizar</span>
             </Link>
           </div>
         </div>
 
-        {/* Faixa de Pareamento quando Maquininha Externa está selecionada */}
+        {/* Faixa compacta de Pareamento quando Maquininha Externa está selecionada */}
         {billingMode === "external" && (
-          <div className="border-t border-blue-100 bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-blue-100">
-                  Código de Pareamento:
+          <div className="border-t border-blue-100/40 bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-100">
+                  Pareamento:
                 </span>
-                <span className="rounded-xl bg-white px-3.5 py-1 font-mono text-xl font-black tracking-[0.25em] text-blue-800 shadow-sm">
+                <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono text-base font-black tracking-[0.2em] text-blue-800 shadow-sm sm:text-lg">
                   {creatingSession
                     ? "...."
                     : session?.pairing_code ?? "----"}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
                     realtimeConnected
                       ? "bg-emerald-400/20 text-emerald-100"
                       : "bg-amber-400/20 text-amber-100"
@@ -848,29 +853,24 @@ export default function CaixaPage() {
                 >
                   {realtimeConnected ? (
                     <>
-                      <Wifi className="h-3.5 w-3.5" /> Realtime Online
+                      <Wifi className="h-3 w-3" /> Online
                     </>
                   ) : (
                     <>
-                      <WifiOff className="h-3.5 w-3.5" /> Conectando Realtime...
+                      <WifiOff className="h-3 w-3" /> Conectando...
                     </>
                   )}
                 </span>
-                {session && (
-                  <span className="hidden rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium text-blue-50 sm:inline-block">
-                    Status: <strong>{session.status}</strong>
-                  </span>
-                )}
               </div>
 
               <button
                 type="button"
                 onClick={() => createOrRestoreSession(true)}
                 disabled={creatingSession}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/25"
+                className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-white/25"
               >
                 <RefreshCw
-                  className={`h-3.5 w-3.5 ${creatingSession ? "animate-spin" : ""}`}
+                  className={`h-3 w-3 ${creatingSession ? "animate-spin" : ""}`}
                 />
                 Novo Código
               </button>
@@ -879,12 +879,19 @@ export default function CaixaPage() {
         )}
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 pt-5">
+      {/* ÁREA PRINCIPAL TRAVADA NA ALTURA DA TELA (SEM SCROLL GLOBAL) */}
+      <main className="mx-auto flex w-full max-w-7xl flex-1 min-h-0 flex-col overflow-hidden px-3 py-2.5 sm:px-4 sm:py-3">
         <SupabaseBanner />
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* COLUNA ESQUERDA: Painel da Logo do Supermercado + Scanner + Catálogo Rápido */}
-          <div className="space-y-4 lg:col-span-7">
+        <div className="flex flex-1 min-h-0 flex-col gap-2.5 overflow-hidden md:grid md:grid-cols-12 md:gap-4">
+          {/* COLUNA ESQUERDA: Painel da Logo + Scanner + Catálogo Rápido */}
+          <div
+            className={`flex flex-col gap-2.5 overflow-hidden md:col-span-7 md:h-full md:min-h-0 md:gap-3 ${
+              mobilePanel === "catalog" && settings.show_quick_catalog
+                ? "flex-1 min-h-0"
+                : "shrink-0"
+            }`}
+          >
             {/* PAINEL REAL DE SUPERMERCADO: Espaço dedicado para Logo + Visor Digital */}
             {settings.show_logo_banner && (
               <section
@@ -892,53 +899,61 @@ export default function CaixaPage() {
                   background: `linear-gradient(135deg, ${settings.secondary_color} 0%, ${settings.primary_color} 155%)`,
                   color: bannerIsDark ? "#ffffff" : "#0f172a",
                 }}
-                className="relative overflow-hidden rounded-3xl p-4 shadow-lg sm:p-5"
+                className="relative shrink-0 overflow-hidden rounded-2xl p-2.5 shadow-md sm:rounded-3xl sm:p-4"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-                <div className="relative grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
+                <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
+                <div className="relative grid grid-cols-12 items-center gap-3 sm:gap-4">
                   {/* Moldura bem encaixada da Logo do Mercadinho */}
-                  <div className="sm:col-span-5">
+                  <div className="col-span-4 sm:col-span-5">
                     {settings.logo_data_url ? (
-                      <StoreLogoBox settings={settings} size="lg" />
+                      <StoreLogoBox
+                        settings={settings}
+                        size="lg"
+                        className="!h-16 !p-1.5 sm:!h-24 sm:!p-2.5 lg:!h-28"
+                      />
                     ) : (
                       <Link
                         href="/personalizar"
                         className="group block transition hover:scale-[1.01]"
                         title="Clique para adicionar a logo do seu mercadinho"
                       >
-                        <StoreLogoBox settings={settings} size="lg" />
+                        <StoreLogoBox
+                          settings={settings}
+                          size="lg"
+                          className="!h-16 !p-1.5 sm:!h-24 sm:!p-2.5 lg:!h-28"
+                        />
                       </Link>
                     )}
                   </div>
 
                   {/* Visor Digital de Supermercado (Último Item ou Caixa Livre) */}
-                  <div className="min-w-0 sm:col-span-7">
+                  <div className="col-span-8 min-w-0 sm:col-span-7">
                     {lastScannedItem ? (
-                      <div key={lastScannedItem.key} className="space-y-1">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                      <div key={lastScannedItem.key} className="space-y-0.5">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider sm:text-[10px]">
                           <Sparkles className="h-3 w-3" />
-                          Último item passado
+                          Último item
                         </span>
-                        <p className="truncate text-xl font-black sm:text-2xl">
+                        <p className="truncate text-sm font-black sm:text-xl">
                           {lastScannedItem.product.name}
                         </p>
-                        <p className="font-mono text-xs opacity-80">
+                        <p className="hidden font-mono text-[11px] opacity-80 sm:block">
                           {lastScannedItem.product.barcode} •{" "}
                           {lastScannedItem.product.category}
                         </p>
-                        <p className="pt-1 font-mono text-3xl font-black tracking-tight sm:text-4xl">
+                        <p className="font-mono text-2xl font-black leading-none tracking-tight sm:text-3xl lg:text-4xl">
                           {formatBRL(lastScannedItem.product.price)}
                         </p>
                       </div>
                     ) : (
-                      <div className="space-y-1.5">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/25 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                      <div className="space-y-1">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/25 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider sm:text-[10px]">
                           ● Caixa Aberto
                         </span>
-                        <p className="text-xl font-black leading-tight sm:text-2xl">
+                        <p className="line-clamp-2 text-sm font-black leading-tight sm:text-xl lg:text-2xl">
                           {settings.welcome_message}
                         </p>
-                        <p className="text-xs opacity-80">
+                        <p className="hidden truncate text-xs opacity-80 sm:block">
                           {settings.store_name} • {settings.store_subtitle}
                         </p>
                       </div>
@@ -948,18 +963,18 @@ export default function CaixaPage() {
               </section>
             )}
 
-            {/* Input do Leitor de Código de Barras */}
+            {/* Input do Leitor de Código de Barras (sempre fixo e acessível) */}
             <section
               style={{ backgroundColor: settings.card_surface_color }}
-              className="rounded-3xl border border-slate-200/90 p-5 shadow-sm"
+              className="shrink-0 rounded-2xl border border-slate-200/90 p-2.5 shadow-sm sm:rounded-3xl sm:p-4"
             >
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-1.5 hidden items-center justify-between sm:flex">
                 <label
                   htmlFor="barcode-scanner-input"
-                  className="flex items-center gap-2 text-sm font-bold text-slate-800"
+                  className="flex items-center gap-2 text-xs font-bold text-slate-800 sm:text-sm"
                 >
                   <Barcode
-                    className="h-5 w-5"
+                    className="h-4 w-4 sm:h-5 sm:w-5"
                     style={{ color: settings.primary_color }}
                   />
                   Leitor de Código de Barras (USB / Bluetooth HID)
@@ -969,7 +984,7 @@ export default function CaixaPage() {
                     backgroundColor: `${settings.primary_color}18`,
                     color: settings.primary_color,
                   }}
-                  className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                  className="rounded-full px-2.5 py-0.5 text-[10px] font-bold"
                 >
                   Auto-foco ativo
                 </span>
@@ -982,10 +997,10 @@ export default function CaixaPage() {
                   type="text"
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
-                  placeholder="Bipe o código de barras ou digite e aperte Enter..."
+                  placeholder="Bipe o código de barras ou digite + Enter..."
                   autoComplete="off"
                   style={{ borderColor: `${settings.primary_color}55` }}
-                  className="w-full rounded-2xl border-2 bg-slate-50/60 px-4 py-3.5 font-mono text-base font-bold text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border-2 bg-slate-50/60 px-3 py-2 font-mono text-sm font-bold text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-base"
                 />
                 <button
                   type="submit"
@@ -993,7 +1008,7 @@ export default function CaixaPage() {
                     backgroundColor: settings.primary_color,
                     color: primaryIsDark ? "#ffffff" : "#0f172a",
                   }}
-                  className="shrink-0 rounded-2xl px-5 py-3.5 text-sm font-extrabold shadow-sm transition hover:brightness-110 active:scale-95"
+                  className="shrink-0 rounded-xl px-4 py-2 text-xs font-extrabold shadow-sm transition hover:brightness-110 active:scale-95 sm:rounded-2xl sm:px-5 sm:text-sm"
                 >
                   Passar
                 </button>
@@ -1001,31 +1016,31 @@ export default function CaixaPage() {
 
               {/* Alerta de código não cadastrado */}
               {unknownBarcode && (
-                <div className="mt-3 flex flex-col items-start justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 sm:flex-row sm:items-center">
-                  <div className="flex items-center gap-2.5 text-amber-900">
-                    <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
-                    <div className="text-sm">
-                      <span className="font-bold">Código não cadastrado:</span>{" "}
-                      <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono font-bold">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2">
+                  <div className="flex items-center gap-2 text-xs text-amber-900">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                    <span>
+                      Não cadastrado:{" "}
+                      <code className="rounded bg-amber-100 px-1 py-0.5 font-mono font-bold">
                         {unknownBarcode}
                       </code>
-                    </div>
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={openQuickRegister}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-amber-700"
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-amber-700"
                     >
-                      <Plus className="h-4 w-4" />
-                      Cadastrar este código agora
+                      <Plus className="h-3.5 w-3.5" />
+                      Cadastrar agora
                     </button>
                     <button
                       type="button"
                       onClick={() => setUnknownBarcode(null)}
-                      className="rounded-xl p-1.5 text-amber-700 hover:bg-amber-100"
+                      className="rounded-lg p-1 text-amber-700 hover:bg-amber-100"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -1039,212 +1054,301 @@ export default function CaixaPage() {
                     borderColor: `${settings.accent_color}66`,
                     backgroundColor: `${settings.accent_color}12`,
                   }}
-                  className="animate-scan-flash mt-4 flex items-center justify-between rounded-2xl border-2 px-4 py-3"
+                  className="animate-scan-flash mt-2.5 flex items-center justify-between rounded-xl border-2 px-3 py-2"
                 >
                   <div className="min-w-0">
                     <p
                       style={{ color: settings.accent_color }}
-                      className="text-[11px] font-bold uppercase tracking-wider"
+                      className="text-[10px] font-bold uppercase tracking-wider"
                     >
                       Último item passado
                     </p>
-                    <p className="truncate text-lg font-extrabold text-slate-900">
+                    <p className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
                       {lastScannedItem.product.name}
                     </p>
-                    <p className="font-mono text-xs text-slate-500">
-                      {lastScannedItem.product.barcode} • {lastScannedItem.product.category}
-                    </p>
                   </div>
-                  <div className="shrink-0 pl-3 text-right">
-                    <p
-                      style={{ color: settings.accent_color }}
-                      className="text-2xl font-black"
-                    >
-                      {formatBRL(lastScannedItem.product.price)}
-                    </p>
-                  </div>
+                  <p
+                    style={{ color: settings.accent_color }}
+                    className="shrink-0 pl-2 text-lg font-black sm:text-xl"
+                  >
+                    {formatBRL(lastScannedItem.product.price)}
+                  </p>
                 </div>
               )}
             </section>
 
-            {/* Busca Manual / Atalho de Produtos */}
+            {/* Alternador Mobile (< md) entre Carrinho e Catálogo Rápido */}
             {settings.show_quick_catalog && (
-            <section
-              style={{ backgroundColor: settings.card_surface_color }}
-              className="rounded-3xl border border-slate-200/90 p-5 shadow-sm"
-            >
-              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800">
-                  <ShoppingBag
-                    className="h-4 w-4"
-                    style={{ color: settings.primary_color }}
-                  />
-                  Busca Manual &amp; Produtos Rápidos
-                </h2>
-                <div className="relative sm:w-64">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Buscar por nome ou código..."
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs font-medium text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none"
-                  />
-                </div>
+              <div className="grid shrink-0 grid-cols-2 gap-1.5 rounded-xl bg-black/5 p-1 md:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobilePanel("cart")}
+                  style={
+                    mobilePanel === "cart"
+                      ? {
+                          backgroundColor: settings.primary_color,
+                          color: primaryIsDark ? "#ffffff" : "#0f172a",
+                        }
+                      : undefined
+                  }
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold transition ${
+                    mobilePanel === "cart"
+                      ? "shadow-sm"
+                      : "text-slate-600"
+                  }`}
+                >
+                  <ShoppingCart className="h-3.5 w-3.5" />
+                  Itens ({cartItemsCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobilePanel("catalog")}
+                  style={
+                    mobilePanel === "catalog"
+                      ? {
+                          backgroundColor: settings.primary_color,
+                          color: primaryIsDark ? "#ffffff" : "#0f172a",
+                        }
+                      : undefined
+                  }
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold transition ${
+                    mobilePanel === "catalog"
+                      ? "shadow-sm"
+                      : "text-slate-600"
+                  }`}
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                  Produtos Rápidos
+                </button>
               </div>
-
-              {loadingData ? (
-                <div className="py-8 text-center text-sm text-slate-400">
-                  Carregando catálogo de produtos...
-                </div>
-              ) : filteredProducts.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center">
-                  <p className="text-sm font-medium text-slate-500">
-                    Nenhum produto encontrado.
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Cadastre produtos no Painel Banco &amp; Configurações (ou use o botão de 10 produtos de exemplo).
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  {filteredProducts.map((product) => (
-                    <button
-                      key={product.id}
-                      type="button"
-                      onClick={() => {
-                        addToCart(product);
-                        focusScanner();
-                      }}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-left transition hover:border-slate-400 hover:bg-white active:scale-[0.98]"
-                    >
-                      <div>
-                        <span className="inline-block rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 border border-slate-100">
-                          {product.category}
-                        </span>
-                        <p className="mt-1.5 line-clamp-2 text-xs font-bold text-slate-800 sm:text-sm">
-                          {product.name}
-                        </p>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between">
-                        <span
-                          style={{ color: settings.accent_color }}
-                          className="text-sm font-extrabold"
-                        >
-                          {formatBRL(product.price)}
-                        </span>
-                        <span
-                          style={{
-                            backgroundColor: settings.primary_color,
-                            color: primaryIsDark ? "#ffffff" : "#0f172a",
-                          }}
-                          className="flex h-6 w-6 items-center justify-center rounded-lg"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
             )}
-          </div>
 
-          {/* COLUNA DIREITA: Cupom / Carrinho + Finalizar Venda */}
-          <div className="lg:col-span-5">
-            <section
-              style={{ backgroundColor: settings.card_surface_color }}
-              className="flex h-full flex-col justify-between rounded-3xl border border-slate-200/90 p-5 shadow-md"
-            >
-              <div>
-                <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <div
-                      style={{
-                        backgroundColor: `${settings.primary_color}18`,
-                        color: settings.primary_color,
-                      }}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl"
-                    >
-                      <ShoppingCart className="h-5 w-5" />
+            {/* Busca Manual / Atalho de Produtos (scroll interno próprio!) */}
+            {settings.show_quick_catalog && (
+              <section
+                style={{ backgroundColor: settings.card_surface_color }}
+                className={`${
+                  mobilePanel === "catalog" ? "flex flex-1" : "hidden"
+                } min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 p-3 shadow-sm sm:rounded-3xl sm:p-4 md:flex md:flex-1`}
+              >
+                <div className="mb-2.5 flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <h2 className="flex items-center gap-2 text-xs font-bold text-slate-800 sm:text-sm">
+                    <ShoppingBag
+                      className="h-4 w-4"
+                      style={{ color: settings.primary_color }}
+                    />
+                    Produtos Rápidos
+                  </h2>
+                  <div className="relative sm:w-56">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Buscar por nome ou código..."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs font-medium text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+                  {loadingData ? (
+                    <div className="py-6 text-center text-xs text-slate-400">
+                      Carregando catálogo de produtos...
                     </div>
-                    <div>
-                      <h2 className="text-base font-extrabold text-slate-900">
-                        Carrinho de Compras
-                      </h2>
-                      <p className="text-xs text-slate-500">
-                        {cartItemsCount}{" "}
-                        {cartItemsCount === 1 ? "item" : "itens"}
+                  ) : filteredProducts.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 py-6 text-center">
+                      <p className="text-xs font-medium text-slate-500">
+                        Nenhum produto encontrado.
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        Cadastre produtos no Painel Banco &amp; Configurações.
                       </p>
                     </div>
-                  </div>
-                  {cart.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={clearCart}
-                      className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Limpar
-                    </button>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {filteredProducts.map((product) => (
+                        <button
+                          key={product.id}
+                          type="button"
+                          onClick={() => {
+                            addToCart(product);
+                            focusScanner();
+                          }}
+                          className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-left transition hover:border-slate-400 hover:bg-white active:scale-[0.98]"
+                        >
+                          <div>
+                            <span className="inline-block rounded bg-white px-1.5 py-0.5 text-[9px] font-semibold text-slate-500 border border-slate-100">
+                              {product.category}
+                            </span>
+                            <p className="mt-1 line-clamp-2 text-xs font-bold leading-snug text-slate-800">
+                              {product.name}
+                            </p>
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between">
+                            <span
+                              style={{ color: settings.accent_color }}
+                              className="text-xs font-extrabold sm:text-sm"
+                            >
+                              {formatBRL(product.price)}
+                            </span>
+                            <span
+                              style={{
+                                backgroundColor: settings.primary_color,
+                                color: primaryIsDark ? "#ffffff" : "#0f172a",
+                              }}
+                              className="flex h-5 w-5 items-center justify-center rounded-md sm:h-6 sm:w-6"
+                            >
+                              <Plus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                            </span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
 
-                {/* Lista de itens */}
-                {cart.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-center">
-                    <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-100 text-slate-400">
-                      <Barcode className="h-8 w-8" />
+                {/* Barra compacta de total no rodapé do Catálogo no celular */}
+                {cart.length > 0 && (
+                  <div className="mt-2 flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 pt-2 md:hidden">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase text-slate-400">
+                        Total ({cartItemsCount})
+                      </p>
+                      <p
+                        style={{ color: settings.accent_color }}
+                        className="text-lg font-black leading-none"
+                      >
+                        {formatBRL(cartTotal)}
+                      </p>
                     </div>
-                    <p className="text-sm font-bold text-slate-600">
+                    <button
+                      type="button"
+                      onClick={() => setMobilePanel("cart")}
+                      style={{
+                        backgroundColor: settings.checkout_button_color,
+                        color: checkoutIsDark ? "#ffffff" : "#0f172a",
+                      }}
+                      className="rounded-xl px-4 py-2 text-xs font-extrabold shadow-sm"
+                    >
+                      Ver Cupom &amp; Pagar →
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+
+          {/* COLUNA DIREITA: Cupom / Carrinho com ROLAGEM EXCLUSIVA DOS ITENS + Rodapé Fixo */}
+          <div
+            className={`${
+              mobilePanel === "cart" || !settings.show_quick_catalog
+                ? "flex flex-1"
+                : "hidden"
+            } min-h-0 flex-col overflow-hidden md:col-span-5 md:flex md:h-full`}
+          >
+            <section
+              style={{ backgroundColor: settings.card_surface_color }}
+              className="flex h-full flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 p-3 shadow-md sm:rounded-3xl sm:p-4"
+            >
+              {/* Cabeçalho do Carrinho (fixo) */}
+              <div className="mb-2.5 flex shrink-0 items-center justify-between border-b border-slate-100 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <div
+                    style={{
+                      backgroundColor: `${settings.primary_color}18`,
+                      color: settings.primary_color,
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9"
+                  >
+                    <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900 sm:text-base">
+                      Cupom / Itens da Compra
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      {cartItemsCount}{" "}
+                      {cartItemsCount === 1 ? "item" : "itens"}
+                    </p>
+                  </div>
+                </div>
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearCart}
+                    className="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Limpar
+                  </button>
+                )}
+              </div>
+
+              {/* ÁREA ROLÁVEL EXCLUSIVA DOS ITENS (desce automaticamente ao bipar!) */}
+              <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+                {cart.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
+                    <div className="mb-2.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 sm:h-14 sm:w-14">
+                      <Barcode className="h-6 w-6 sm:h-7 sm:w-7" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-600 sm:text-sm">
                       {settings.welcome_message}
                     </p>
-                    <p className="mt-1 max-w-xs text-xs text-slate-400">
-                      Bipe um código de barras ou toque em um produto ao lado para começar a compra.
+                    <p className="mt-1 max-w-xs text-[11px] text-slate-400">
+                      Bipe um código de barras ou toque em um produto para adicionar ao cupom.
                     </p>
                   </div>
                 ) : (
-                  <ul className="max-h-[380px] space-y-2.5 overflow-y-auto pr-1">
-                    {cart.map((item) => {
+                  <ul
+                    ref={cartListRef}
+                    className="flex-1 min-h-0 space-y-2 overflow-y-auto pr-1 scroll-smooth"
+                  >
+                    {cart.map((item, idx) => {
                       const isLatest =
                         lastScannedItem?.product.id === item.product.id;
                       return (
                         <li
                           key={item.product.id}
+                          ref={(el) => {
+                            cartItemRefs.current[item.product.id] = el;
+                          }}
                           style={
                             isLatest
                               ? {
                                   borderColor: `${settings.accent_color}66`,
-                                  backgroundColor: `${settings.accent_color}10`,
+                                  backgroundColor: `${settings.accent_color}12`,
                                 }
                               : undefined
                           }
-                          className={`flex items-center justify-between gap-2 rounded-2xl border p-3 transition ${
+                          className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 transition sm:rounded-2xl sm:p-3 ${
                             isLatest ? "" : "border-slate-100 bg-slate-50/70"
                           }`}
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-bold text-slate-900">
+                            <p className="truncate text-xs font-bold text-slate-900 sm:text-sm">
+                              <span className="mr-1.5 font-mono text-[10px] font-semibold text-slate-400">
+                                {String(idx + 1).padStart(2, "0")}
+                              </span>
                               {item.product.name}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-[11px] text-slate-500">
                               {formatBRL(item.product.price)} cada
                             </p>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() =>
                                 updateCartQuantity(item.product.id, -1)
                               }
-                              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 active:scale-95"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 active:scale-95 sm:h-8 sm:w-8 sm:rounded-xl"
                               aria-label="Diminuir quantidade"
                             >
-                              <Minus className="h-3.5 w-3.5" />
+                              <Minus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                             </button>
-                            <span className="w-7 text-center text-sm font-extrabold text-slate-900">
+                            <span className="w-6 text-center text-xs font-extrabold text-slate-900 sm:w-7 sm:text-sm">
                               {item.quantity}
                             </span>
                             <button
@@ -1252,21 +1356,21 @@ export default function CaixaPage() {
                               onClick={() =>
                                 updateCartQuantity(item.product.id, 1)
                               }
-                              className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 active:scale-95"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 active:scale-95 sm:h-8 sm:w-8 sm:rounded-xl"
                               aria-label="Aumentar quantidade"
                             >
-                              <Plus className="h-3.5 w-3.5" />
+                              <Plus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                             </button>
                           </div>
 
-                          <div className="w-20 text-right">
-                            <p className="text-sm font-extrabold text-slate-900">
+                          <div className="w-16 text-right sm:w-20">
+                            <p className="text-xs font-extrabold text-slate-900 sm:text-sm">
                               {formatBRL(item.product.price * item.quantity)}
                             </p>
                             <button
                               type="button"
                               onClick={() => removeFromCart(item.product.id)}
-                              className="text-[11px] font-medium text-rose-500 hover:underline"
+                              className="text-[10px] font-medium text-rose-500 hover:underline sm:text-[11px]"
                             >
                               remover
                             </button>
@@ -1278,15 +1382,15 @@ export default function CaixaPage() {
                 )}
               </div>
 
-              {/* Total + Botão Finalizar Venda */}
-              <div className="mt-6 border-t border-slate-200 pt-4">
-                <div className="mb-4 flex items-baseline justify-between">
-                  <span className="text-sm font-bold uppercase tracking-wider text-slate-500">
+              {/* Total + Botão Finalizar Venda (SEMPRE FIXO NO RODAPÉ) */}
+              <div className="mt-2.5 shrink-0 border-t border-slate-200 pt-2.5 sm:mt-3 sm:pt-3">
+                <div className="mb-2.5 flex items-baseline justify-between sm:mb-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 sm:text-sm">
                     Total a Pagar
                   </span>
                   <span
                     style={{ color: settings.accent_color }}
-                    className="text-4xl font-black tracking-tight"
+                    className="text-2xl font-black tracking-tight sm:text-3xl lg:text-4xl"
                   >
                     {formatBRL(cartTotal)}
                   </span>
@@ -1304,7 +1408,7 @@ export default function CaixaPage() {
                         }
                       : undefined
                   }
-                  className={`flex w-full items-center justify-center gap-2.5 rounded-2xl px-6 py-4 text-base font-extrabold shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:rounded-2xl sm:py-3.5 sm:text-base ${
                     billingMode === "external"
                       ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-blue-600/25"
                       : ""
@@ -1318,7 +1422,7 @@ export default function CaixaPage() {
                   ) : (
                     <>
                       <Smartphone className="h-5 w-5" />
-                      FINALIZAR VENDA (ENVIAR P/ MAQUININHA)
+                      FINALIZAR VENDA (MAQUININHA)
                     </>
                   )}
                 </button>
