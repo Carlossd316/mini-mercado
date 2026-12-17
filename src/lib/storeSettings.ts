@@ -146,8 +146,8 @@ export function processLogoFile(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("Arquivo de imagem inválido."));
       img.onload = () => {
-        const maxWidth = 640;
-        const maxHeight = 360;
+        const maxWidth = 480;
+        const maxHeight = 270;
         let { width, height } = img;
 
         const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
@@ -166,7 +166,13 @@ export function processLogoFile(file: File): Promise<string> {
         ctx.clearRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Mantém transparência se PNG/WebP/SVG
+        // WebP mantém transparência e fica 5x-10x mais leve para sincronizar em tempo real
+        const webp = canvas.toDataURL("image/webp", 0.85);
+        if (webp.startsWith("data:image/webp")) {
+          resolve(webp);
+          return;
+        }
+
         const preferPng =
           file.type === "image/png" ||
           file.type === "image/svg+xml" ||
@@ -174,7 +180,7 @@ export function processLogoFile(file: File): Promise<string> {
 
         const output = preferPng
           ? canvas.toDataURL("image/png")
-          : canvas.toDataURL("image/jpeg", 0.88);
+          : canvas.toDataURL("image/jpeg", 0.85);
         resolve(output);
       };
       img.src = reader.result as string;

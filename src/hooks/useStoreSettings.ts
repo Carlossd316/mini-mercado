@@ -66,6 +66,7 @@ export function useStoreSettings() {
       if (error) {
         if (
           error.code === "42P01" ||
+          error.code === "PGRST205" ||
           error.message.toLowerCase().includes("store_settings") ||
           error.message.toLowerCase().includes("does not exist") ||
           error.message.toLowerCase().includes("could not find the table")
@@ -84,15 +85,27 @@ export function useStoreSettings() {
         const merged = mergeSettings(data.settings);
         setSettings(merged);
         writeLocalSettings(merged);
+      } else if (typeof window !== "undefined" && localStorage.getItem(LOCAL_STORAGE_KEY)) {
+        // Se a nuvem ainda está vazia mas este aparelho já tem uma personalização local, sobe automaticamente!
+        const localSaved = readLocalSettings();
+        await supabase.from("store_settings").upsert(
+          {
+            id: "default",
+            settings: localSaved,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
       }
       setLoading(false);
     };
 
     loadFromCloud();
 
-    // Escuta atualizações em tempo real de outros aparelhos (ex: personalizou no PC -> atualiza no Tablet Caixa!)
+    // Escuta atualizações em tempo real de outros aparelhos (canal único por componente)
+    const channelName = `store-settings-live-${Math.random().toString(36).slice(2, 9)}`;
     const channel = supabase
-      .channel("store-settings-live")
+      .channel(channelName)
       .on(
         "postgres_changes",
         {
@@ -107,10 +120,21 @@ export function useStoreSettings() {
             const merged = mergeSettings(row.settings);
             setSettings(merged);
             writeLocalSettings(merged);
+          } else {
+            loadFromCloud();
           }
         }
       )
       .subscribe();
+
+    // Re-sincroniza ao voltar para a aba / acordar o tablet ou celular
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        loadFromCloud();
+      }
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
 
     // Sincronização entre abas no mesmo dispositivo
     const onStorage = (e: StorageEvent) => {
@@ -125,6 +149,8 @@ export function useStoreSettings() {
     return () => {
       cancelled = true;
       supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
       window.removeEventListener("storage", onStorage);
     };
   }, []);
