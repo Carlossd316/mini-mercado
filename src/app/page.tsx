@@ -145,6 +145,17 @@ export default function HomePage() {
           {/* Card 2: Maquininha de Cartão */}
           <Link
             href="/maquininha"
+            onClick={() => {
+              try {
+                const el = document.documentElement as HTMLElement & {
+                  webkitRequestFullscreen?: () => Promise<void>;
+                };
+                if (!document.fullscreenElement) {
+                  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+                  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+                }
+              } catch {}
+            }}
             className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-blue-200/80 bg-white p-6 shadow-md transition-all hover:-translate-y-1 hover:border-blue-400 hover:shadow-xl active:scale-[0.99]"
           >
             <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-blue-100/70 transition-transform group-hover:scale-125" />

@@ -11,6 +11,8 @@ import {
   CreditCard,
   DollarSign,
   Link2Off,
+  Maximize2,
+  Minimize2,
   Search,
   Sparkles,
   Wifi,
@@ -111,6 +113,60 @@ export default function MaquininhaPage() {
 
   const [needsGesture, setNeedsGesture] = useState(false);
   const [showManualCards, setShowManualCards] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const enterFullscreen = useCallback(async () => {
+    if (typeof document === "undefined") return;
+    try {
+      const el = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void>;
+      };
+      if (!document.fullscreenElement) {
+        if (el.requestFullscreen) {
+          await el.requestFullscreen();
+        } else if (el.webkitRequestFullscreen) {
+          await el.webkitRequestFullscreen();
+        }
+      }
+    } catch {}
+  }, []);
+
+  const exitFullscreen = useCallback(async () => {
+    if (typeof document === "undefined") return;
+    try {
+      const doc = document as Document & {
+        webkitExitFullscreen?: () => Promise<void>;
+      };
+      if (document.fullscreenElement) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      }
+    } catch {}
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    playTapSound();
+    if (isFullscreen) {
+      exitFullscreen();
+    } else {
+      enterFullscreen();
+    }
+  }, [isFullscreen, enterFullscreen, exitFullscreen]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+    };
+  }, []);
 
   const sessionRef = useRef<PosSession | null>(null);
   sessionRef.current = session;
@@ -453,6 +509,7 @@ export default function MaquininhaPage() {
   };
 
   const handlePhysicalNumberKey = (key: string) => {
+    enterFullscreen();
     if (key === "*" || key === "#") {
       playTapSound();
       return;
@@ -504,6 +561,7 @@ export default function MaquininhaPage() {
   };
 
   const handleGreenConfirmKey = () => {
+    enterFullscreen();
     playTapSound();
     if (screen === "IDLE" && !session) {
       if (pairingInput.length === 4) {
@@ -570,95 +628,107 @@ export default function MaquininhaPage() {
   const ledError = screen === "REJECTED";
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[#0b1220] text-white sm:flex sm:items-center sm:justify-center sm:bg-slate-950 sm:p-4">
-      {/* NO CELULAR: 100% TELA CHEIA SEM MOLDURA (O próprio celular É a maquininha!) */}
-      {/* NO DESKTOP/TABLET: centralizado em proporção de terminal POS */}
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#131a26] via-[#0d1422] to-[#11161f] sm:h-[min(860px,95dvh)] sm:max-w-[430px] sm:rounded-[2rem] sm:border sm:border-slate-700/80 sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)]">
-        {/* TOPO: Barra de status da maquininha + 4 LEDs + Voltar discreto */}
-        <header className="shrink-0 border-b border-slate-800/90 bg-[#0b101b] px-4 py-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Link
-                href="/"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-800/90 text-slate-300 transition hover:bg-slate-700 hover:text-white active:scale-95"
-                title="Voltar ao Início"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Link>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-white">
-                  {settings.store_name}
-                </p>
-                <div className="flex items-center gap-1.5 text-[10px] font-bold">
-                  {session ? (
-                    <span
-                      className={`inline-flex items-center gap-1 ${
-                        realtimeOnline ? "text-emerald-400" : "text-amber-400"
-                      }`}
-                    >
-                      {realtimeOnline ? (
-                        <Wifi className="h-3 w-3" />
-                      ) : (
-                        <WifiOff className="h-3 w-3" />
-                      )}
-                      Caixa #{session.pairing_code}
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">Modo Avulso</span>
-                  )}
-                </div>
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-gradient-to-b from-[#131a26] via-[#0d1422] to-[#11161f] text-white">
+      {/* TOPO: Barra de status 100% tela cheia + 4 LEDs + botão Tela Cheia */}
+      <header className="shrink-0 border-b border-slate-800/90 bg-[#0b101b] px-4 py-2.5">
+        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/"
+              onClick={() => exitFullscreen()}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-800/90 text-slate-300 transition hover:bg-slate-700 hover:text-white active:scale-95"
+              title="Voltar ao Início"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-extrabold text-white sm:text-sm">
+                {settings.store_name}
+              </p>
+              <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                {session ? (
+                  <span
+                    className={`inline-flex items-center gap-1 ${
+                      realtimeOnline ? "text-emerald-400" : "text-amber-400"
+                    }`}
+                  >
+                    {realtimeOnline ? (
+                      <Wifi className="h-3 w-3" />
+                    ) : (
+                      <WifiOff className="h-3 w-3" />
+                    )}
+                    Caixa #{session.pairing_code}
+                  </span>
+                ) : (
+                  <span className="text-slate-400">Modo Avulso</span>
+                )}
               </div>
-            </div>
-
-            {/* 4 LEDs verdes clássicos de maquininha + bateria */}
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1.5 border border-slate-800">
-                <span
-                  className={`h-2 w-2 rounded-full transition-all ${
-                    ledError
-                      ? "bg-rose-500 shadow-[0_0_8px_#f43f5e]"
-                      : led1On
-                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                      : "bg-slate-700"
-                  }`}
-                />
-                <span
-                  className={`h-2 w-2 rounded-full transition-all ${
-                    ledError
-                      ? "bg-rose-500/40"
-                      : led2On
-                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                      : "bg-slate-700"
-                  }`}
-                />
-                <span
-                  className={`h-2 w-2 rounded-full transition-all ${
-                    led3On
-                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                      : "bg-slate-700"
-                  }`}
-                />
-                <span
-                  className={`h-2 w-2 rounded-full transition-all ${
-                    led4On
-                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                      : "bg-slate-700"
-                  }`}
-                />
-              </div>
-              <BatteryFull className="h-4 w-4 text-emerald-400" />
             </div>
           </div>
-        </header>
 
-        <div className="px-3 pt-2 empty:hidden">
-          <SupabaseBanner />
+          {/* 4 LEDs verdes clássicos + botão Tela Cheia + bateria */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1.5 border border-slate-800">
+              <span
+                className={`h-2 w-2 rounded-full transition-all ${
+                  ledError
+                    ? "bg-rose-500 shadow-[0_0_8px_#f43f5e]"
+                    : led1On
+                    ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                    : "bg-slate-700"
+                }`}
+              />
+              <span
+                className={`h-2 w-2 rounded-full transition-all ${
+                  ledError
+                    ? "bg-rose-500/40"
+                    : led2On
+                    ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                    : "bg-slate-700"
+                }`}
+              />
+              <span
+                className={`h-2 w-2 rounded-full transition-all ${
+                  led3On
+                    ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                    : "bg-slate-700"
+                }`}
+              />
+              <span
+                className={`h-2 w-2 rounded-full transition-all ${
+                  led4On
+                    ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                    : "bg-slate-700"
+                }`}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-800/90 text-slate-300 transition hover:bg-slate-700 hover:text-white active:scale-95"
+              title={isFullscreen ? "Sair da Tela Cheia" : "Tela Cheia"}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+
+            <BatteryFull className="h-4 w-4 text-emerald-400" />
+          </div>
         </div>
+      </header>
 
-        {/* ================================================================= */}
-        {/* METADE SUPERIOR: VISOR FULLSCREEN DA MAQUININHA                   */}
-        {/* ================================================================= */}
-        <section className="flex flex-1 min-h-0 flex-col justify-between px-5 py-4 overflow-y-auto">
+      <div className="px-3 pt-2 empty:hidden">
+        <SupabaseBanner />
+      </div>
+
+      {/* ================================================================= */}
+      {/* METADE SUPERIOR: VISOR FULLSCREEN DA MAQUININHA                   */}
+      {/* ================================================================= */}
+      <section className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col justify-between px-5 py-4 overflow-y-auto">
           {/* TELA 1: IDLE / ESPERA */}
           {screen === "IDLE" && (
             <div className="flex flex-1 flex-col justify-between">
@@ -903,10 +973,11 @@ export default function MaquininhaPage() {
           )}
         </section>
 
-        {/* ================================================================= */}
-        {/* METADE INFERIOR: TECLADO FULLSCREEN DA MAQUININHA                 */}
-        {/* ================================================================= */}
-        <section className="shrink-0 border-t-2 border-slate-800 bg-gradient-to-b from-[#1a1f29] to-[#11151d] px-3.5 pb-4 pt-3">
+      {/* ================================================================= */}
+      {/* METADE INFERIOR: TECLADO FULLSCREEN DA MAQUININHA                 */}
+      {/* ================================================================= */}
+      <section className="shrink-0 border-t-2 border-slate-800 bg-gradient-to-b from-[#1a1f29] to-[#11151d] px-3.5 pb-4 pt-3">
+        <div className="mx-auto w-full max-w-xl">
           {/* Grade 3x4 de teclas numéricas com letras */}
           <div className="grid grid-cols-3 gap-2">
             {KEYPAD_NUMBERS.map((item) => (
@@ -914,7 +985,7 @@ export default function MaquininhaPage() {
                 key={item.digit}
                 type="button"
                 onClick={() => handlePhysicalNumberKey(item.digit)}
-                className="flex h-[52px] flex-col items-center justify-center rounded-2xl border border-slate-600/60 bg-gradient-to-b from-slate-700 to-slate-800 shadow-[0_3px_0_#090d16] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
+                className="flex h-[54px] flex-col items-center justify-center rounded-2xl border border-slate-600/60 bg-gradient-to-b from-slate-700 to-slate-800 shadow-[0_3px_0_#090d16] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
               >
                 <span className="text-xl font-black leading-none text-white">
                   {item.digit}
@@ -963,44 +1034,44 @@ export default function MaquininhaPage() {
               </span>
             </button>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Gaveta sobreposta para seleção manual de cartões (não gera scroll na maquininha) */}
-        {(screen === "WAITING_PAYMENT" || screen === "CHECK_BALANCE") &&
-          showManualCards && (
-            <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/70 backdrop-blur-xs">
-              <div className="rounded-t-3xl border-t border-slate-700 bg-slate-900 p-4 shadow-2xl">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="text-sm font-extrabold text-white">
-                    Escolha o Cartão
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowManualCards(false)}
-                    className="rounded-xl bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <NfcFallbackSelector
-                  cards={cards}
-                  isNfcSupported={isNfcSupported}
-                  disabled={processing}
-                  dark
-                  simpleMode
-                  title="Toque no cartão para passar"
-                  onSelectUid={(uid) => {
-                    if (screen === "WAITING_PAYMENT") {
-                      processPaymentTap(uid, false);
-                    } else {
-                      processBalanceTap(uid);
-                    }
-                  }}
-                />
+      {/* Gaveta sobreposta para seleção manual de cartões (não gera scroll na maquininha) */}
+      {(screen === "WAITING_PAYMENT" || screen === "CHECK_BALANCE") &&
+        showManualCards && (
+          <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/70 backdrop-blur-xs">
+            <div className="mx-auto w-full max-w-xl rounded-t-3xl border-t border-slate-700 bg-slate-900 p-4 shadow-2xl">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-sm font-extrabold text-white">
+                  Escolha o Cartão
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowManualCards(false)}
+                  className="rounded-xl bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
+              <NfcFallbackSelector
+                cards={cards}
+                isNfcSupported={isNfcSupported}
+                disabled={processing}
+                dark
+                simpleMode
+                title="Toque no cartão para passar"
+                onSelectUid={(uid) => {
+                  if (screen === "WAITING_PAYMENT") {
+                    processPaymentTap(uid, false);
+                  } else {
+                    processBalanceTap(uid);
+                  }
+                }}
+              />
             </div>
-          )}
-      </div>
+          </div>
+        )}
     </div>
   );
 }
