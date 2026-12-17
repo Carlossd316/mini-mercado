@@ -5,13 +5,14 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Barcode,
+  Bluetooth,
   CheckCircle2,
   CreditCard,
   Minus,
   Nfc,
   Palette,
   Plus,
-  Receipt,
+  Printer,
   RefreshCw,
   Search,
   ShoppingBag,
@@ -43,9 +44,15 @@ import {
 import { chargeCardByUid, recordCompletedSale } from "@/lib/transactions";
 import { useWebNFC } from "@/hooks/useWebNFC";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
+import { useThermalPrinter, type PrinterMode } from "@/hooks/useThermalPrinter";
+import {
+  generateFictionalFiscalCodes,
+  type ThermalReceiptData,
+} from "@/lib/escpos";
 import { isDarkColor } from "@/lib/storeSettings";
 import { NfcFallbackSelector } from "@/components/NfcFallbackSelector";
 import { StoreLogoBox } from "@/components/StoreLogoBox";
+import { ThermalReceiptView } from "@/components/ThermalReceiptView";
 import { SupabaseBanner } from "@/components/SupabaseBanner";
 import type {
   Card,
@@ -57,13 +64,7 @@ import type {
 
 type BillingMode = "local" | "external";
 
-interface ReceiptData {
-  saleId: string | null;
-  cardName: string;
-  newBalance?: number;
-  total: number;
-  items: PosItemSummary[];
-  timestamp: string;
+interface ReceiptData extends ThermalReceiptData {
   chipSynced?: boolean;
 }
 
@@ -117,8 +118,12 @@ export default function CaixaPage() {
   const [externalRejectReason, setExternalRejectReason] = useState<string>("");
   const handledApprovalTimestampRef = useRef<string | null>(null);
 
-  // Comprovante
+  // Comprovante & Impressora Térmica 58mm
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [printerModalOpen, setPrinterModalOpen] = useState(false);
+  const [testPrintReceipt, setTestPrintReceipt] = useState<ThermalReceiptData | null>(null);
+
+  const printer = useThermalPrinter();
 
   const {
     isSupported: isNfcSupported,
@@ -166,12 +171,13 @@ export default function CaixaPage() {
       quickRegisterOpen ||
       localPayOpen ||
       externalPayModal !== null ||
-      receipt !== null
+      receipt !== null ||
+      printerModalOpen
     ) {
       return;
     }
     barcodeInputRef.current?.focus();
-  }, [quickRegisterOpen, localPayOpen, externalPayModal, receipt]);
+  }, [quickRegisterOpen, localPayOpen, externalPayModal, receipt, printerModalOpen]);
 
   useEffect(() => {
     focusScanner();
@@ -508,13 +514,18 @@ export default function CaixaPage() {
             setExternalPayModal(null);
             setCart([]);
             setLastScannedItem(null);
+            const nowIso = new Date().toISOString();
+            const fiscalCodes = generateFictionalFiscalCodes(nowIso);
+            printer.clearMessages();
             setReceipt({
               saleId,
+              receiptNumber: fiscalCodes.receiptNumber,
+              accessKey: fiscalCodes.accessKey,
               cardName: updated.last_card_name || "Cliente NFC",
               newBalance: resolvedBalance,
               total,
               items: itemsSummary,
-              timestamp: new Date().toISOString(),
+              timestamp: nowIso,
             });
 
             // Atualiza lista local de cartões
@@ -603,13 +614,18 @@ export default function CaixaPage() {
       setCart([]);
       setLastScannedItem(null);
 
+      const nowIso = new Date().toISOString();
+      const fiscalCodes = generateFictionalFiscalCodes(nowIso);
+      printer.clearMessages();
       setReceipt({
         saleId,
+        receiptNumber: fiscalCodes.receiptNumber,
+        accessKey: fiscalCodes.accessKey,
         cardName: result.card.holder_name,
         newBalance: result.newBalance,
         total,
         items: itemsSummary,
-        timestamp: new Date().toISOString(),
+        timestamp: nowIso,
         chipSynced,
       });
 
@@ -707,6 +723,58 @@ export default function CaixaPage() {
     setExternalPayModal("waiting");
   };
 
+  // Dispara impressão térmica 58mm (BLE direto, RawBT Android ou Sistema)
+  const triggerThermalPrint = useCallback(
+    async (targetReceipt: ThermalReceiptData, overrideMode?: PrinterMode) => {
+      const effectiveMode = overrideMode ?? printer.mode;
+      if (effectiveMode === "system" && typeof document !== "undefined") {
+        document.body.classList.add("printing-thermal-receipt");
+        const cleanup = () => {
+          document.body.classList.remove("printing-thermal-receipt");
+        };
+        window.addEventListener("afterprint", cleanup, { once: true });
+        await printer.printReceipt(targetReceipt, settings, effectiveMode);
+        setTimeout(cleanup, 2000);
+        return;
+      }
+      await printer.printReceipt(targetReceipt, settings, effectiveMode);
+    },
+    [printer, settings]
+  );
+
+  const handleTestPrint = async () => {
+    const nowIso = new Date().toISOString();
+    const codes = generateFictionalFiscalCodes(nowIso);
+    const sample: ThermalReceiptData = {
+      saleId: "teste",
+      receiptNumber: codes.receiptNumber,
+      accessKey: codes.accessKey,
+      cardName: "Cliente Teste",
+      newBalance: 42.5,
+      total: 7.5,
+      items: [
+        {
+          product_id: null,
+          product_name: "Leite Integral 1L",
+          quantity: 1,
+          unit_price: 5.5,
+          subtotal: 5.5,
+        },
+        {
+          product_id: null,
+          product_name: "Maca Gala (Teste)",
+          quantity: 1,
+          unit_price: 2.0,
+          subtotal: 2.0,
+        },
+      ],
+      timestamp: nowIso,
+    };
+    setTestPrintReceipt(sample);
+    await new Promise((r) => setTimeout(r, 150));
+    await triggerThermalPrint(sample);
+  };
+
   // Filtragem para busca manual de produtos
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -721,10 +789,13 @@ export default function CaixaPage() {
       .slice(0, 16);
   }, [products, searchQuery]);
 
+  const activePrintReceipt = receipt ?? testPrintReceipt;
+
   return (
+    <>
     <div
       style={{ backgroundColor: settings.background_color }}
-      className="flex h-[100dvh] w-full flex-col overflow-hidden transition-colors duration-200"
+      className="no-print flex h-[100dvh] w-full flex-col overflow-hidden transition-colors duration-200"
     >
       {/* Cabeçalho compacto fixo do PDV */}
       <header
@@ -817,6 +888,29 @@ export default function CaixaPage() {
                 <span className="lg:hidden">Maquininha</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                printer.clearMessages();
+                setPrinterModalOpen(true);
+              }}
+              className={`relative inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition sm:px-3 ${
+                headerIsDark
+                  ? "bg-white/15 text-white hover:bg-white/25"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              }`}
+              title="Configurar Impressora Bluetooth 58mm"
+            >
+              <Printer className="h-4 w-4" />
+              <span className="hidden xl:inline">
+                {printer.connectedName ? "58mm BT" : "Impressora"}
+              </span>
+              {printer.connectedName && (
+                <span className="h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-white/50" />
+              )}
+            </button>
 
             <Link
               href="/personalizar"
@@ -1692,89 +1786,267 @@ export default function CaixaPage() {
         </div>
       )}
 
-      {/* MODAL 4: Comprovante de Venda Aprovada */}
+      {/* MODAL 4: Venda Aprovada + Pergunta "Deseja Imprimir a Nota?" */}
       {receipt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="text-center">
-              <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                <CheckCircle2 className="h-10 w-10" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-sm sm:p-4">
+          <div className="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+            {/* Cabeçalho de aprovação */}
+            <div className="shrink-0 border-b border-slate-100 bg-emerald-50/70 px-5 py-4 text-center">
+              <div className="mx-auto mb-1.5 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                <CheckCircle2 className="h-8 w-8" />
               </div>
-              <h3 className="text-2xl font-black text-emerald-700">
+              <h3 className="text-xl font-black text-emerald-700">
                 Venda Aprovada!
               </h3>
-              <p className="mt-1 text-sm font-semibold text-slate-600">
-                Cartão de <strong className="text-slate-900">{receipt.cardName}</strong>
+              <p className="text-xs font-semibold text-slate-600">
+                Cartão de{" "}
+                <strong className="text-slate-900">{receipt.cardName}</strong>
+                {receipt.newBalance !== undefined && (
+                  <>
+                    {" "}
+                    • Novo saldo:{" "}
+                    <strong className="text-emerald-700">
+                      {formatBRL(receipt.newBalance)}
+                    </strong>
+                  </>
+                )}
               </p>
-              {receipt.newBalance !== undefined && (
-                <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Novo saldo: {formatBRL(receipt.newBalance)}
-                </p>
-              )}
               {receipt.chipSynced && (
-                <p className="mt-1 text-[11px] font-medium text-teal-600">
+                <p className="mt-0.5 text-[11px] font-medium text-teal-600">
                   Chip NTAG215 atualizado com sucesso!
                 </p>
               )}
             </div>
 
-            {/* Cupom fiscal lúdico */}
-            <div className="my-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 font-mono text-xs">
-              {settings.logo_data_url && (
-                <div className="mb-2 flex justify-center">
-                  <StoreLogoBox settings={settings} size="md" />
-                </div>
-              )}
-              <div className="mb-2 flex items-center justify-between border-b border-dashed border-slate-300 pb-2 font-bold text-slate-700">
-                <span className="flex items-center gap-1 truncate">
-                  <Receipt className="h-4 w-4 shrink-0" />{" "}
-                  {settings.store_name.toUpperCase()}
-                </span>
-                <span className="shrink-0">
-                  {new Date(receipt.timestamp).toLocaleTimeString("pt-BR", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-              <ul className="space-y-1.5 max-h-44 overflow-y-auto">
-                {receipt.items.map((item, i) => (
-                  <li key={i} className="flex justify-between gap-2 text-slate-700">
-                    <span className="truncate">
-                      {item.quantity}x {item.product_name}
-                    </span>
-                    <span className="shrink-0 font-bold">
-                      {formatBRL(item.subtotal)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3 flex justify-between border-t border-dashed border-slate-300 pt-2 text-sm font-black text-slate-900">
-                <span>TOTAL PAGO</span>
-                <span>{formatBRL(receipt.total)}</span>
-              </div>
-              {settings.receipt_footer && (
-                <p className="mt-2.5 border-t border-dashed border-slate-200 pt-2 text-center text-[11px] text-slate-500">
-                  {settings.receipt_footer}
-                </p>
-              )}
+            {/* Prévia rolável do Cupom Fiscal Fictício 58mm com Logo + QR Code */}
+            <div className="flex-1 overflow-y-auto bg-slate-100/80 px-4 py-3">
+              <ThermalReceiptView receipt={receipt} settings={settings} />
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setReceipt(null);
-                focusScanner();
-              }}
-              className="w-full rounded-2xl bg-emerald-600 py-3.5 text-base font-extrabold text-white shadow-lg shadow-emerald-600/20 hover:bg-emerald-700"
-            >
-              Nova Venda
-            </button>
+            {/* Pergunta de Impressão + Ações */}
+            <div className="shrink-0 border-t border-slate-200 bg-white p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-extrabold text-slate-900">
+                  Deseja imprimir a nota fiscal?
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPrinterModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-200"
+                >
+                  <Bluetooth className="h-3 w-3 text-blue-600" />
+                  {printer.mode === "bluetooth"
+                    ? printer.connectedName || "BT 58mm"
+                    : printer.mode === "rawbt"
+                    ? "RawBT"
+                    : "Sistema 58mm"}
+                </button>
+              </div>
+
+              {printer.statusMessage && (
+                <p className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-center text-xs font-bold text-emerald-800">
+                  {printer.statusMessage}
+                </p>
+              )}
+              {printer.errorMessage && (
+                <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700">
+                  {printer.errorMessage}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReceipt(null);
+                    printer.clearMessages();
+                    focusScanner();
+                  }}
+                  className="rounded-2xl border-2 border-slate-200 bg-slate-50 py-3 text-sm font-extrabold text-slate-700 transition hover:bg-slate-100 active:scale-[0.98]"
+                >
+                  Não imprimir
+                </button>
+
+                <button
+                  type="button"
+                  disabled={printer.printing}
+                  onClick={() => triggerThermalPrint(receipt)}
+                  style={{
+                    backgroundColor: settings.checkout_button_color,
+                    color: checkoutIsDark ? "#ffffff" : "#0f172a",
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl py-3 text-sm font-black shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+                >
+                  <Printer className="h-5 w-5" />
+                  {printer.printing ? "Imprimindo..." : "Imprimir Nota"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: Configuração da Impressora Térmica 58mm Bluetooth (58M-BT) */}
+      {printerModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
+                  <Printer className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Impressora Térmica 58mm
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Compatível com 58M-BT (Bluetooth / ESC-POS)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrinterModalOpen(false)}
+                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Seleção do modo de conexão */}
+            <div className="space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Modo de Impressão Automática
+              </p>
+
+              <button
+                type="button"
+                onClick={() => printer.setMode("bluetooth")}
+                className={`w-full rounded-2xl border-2 p-3 text-left transition ${
+                  printer.mode === "bluetooth"
+                    ? "border-blue-500 bg-blue-50/70"
+                    : "border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+                    <Bluetooth className="h-4 w-4 text-blue-600" />
+                    Bluetooth Direto (BLE)
+                  </span>
+                  {printer.connectedName && (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      Conectada
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  Imprime direto pelo Chrome (Android/PC) sem precisar de nenhum app extra. Conecte uma vez e os cupons saem automático!
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => printer.setMode("rawbt")}
+                className={`w-full rounded-2xl border-2 p-3 text-left transition ${
+                  printer.mode === "rawbt"
+                    ? "border-teal-500 bg-teal-50/70"
+                    : "border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <span className="text-sm font-extrabold text-slate-900">
+                  RawBT (Android — Bluetooth Clássico)
+                </span>
+                <p className="mt-1 text-xs text-slate-600">
+                  Ideal se a sua 58M-BT usar Bluetooth Clássico (SPP) no Android: envia o cupom com logo + QR Code direto para o app gratuito <strong>RawBT</strong> imprimir automático.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => printer.setMode("system")}
+                className={`w-full rounded-2xl border-2 p-3 text-left transition ${
+                  printer.mode === "system"
+                    ? "border-violet-500 bg-violet-50/70"
+                    : "border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <span className="text-sm font-extrabold text-slate-900">
+                  Impressora do Sistema (58mm / Windows / iOS)
+                </span>
+                <p className="mt-1 text-xs text-slate-600">
+                  Usa a impressora pareada no Windows/iOS/Android com layout térmico 58mm já formatado.
+                </p>
+              </button>
+            </div>
+
+            {printer.mode === "bluetooth" && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={printer.connecting || !printer.btSupported}
+                  onClick={printer.connectBluetooth}
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-blue-700 disabled:opacity-45"
+                >
+                  <Bluetooth className="h-4 w-4" />
+                  {printer.connecting
+                    ? "Conectando..."
+                    : printer.connectedName
+                    ? `Reconectar (${printer.connectedName})`
+                    : "Parear Impressora 58M-BT"}
+                </button>
+                {printer.connectedName && (
+                  <button
+                    type="button"
+                    onClick={printer.disconnectBluetooth}
+                    className="rounded-2xl border border-slate-200 px-3.5 py-3 text-xs font-bold text-slate-600 hover:bg-slate-100"
+                  >
+                    Desconectar
+                  </button>
+                )}
+              </div>
+            )}
+
+            {printer.statusMessage && (
+              <p className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-xs font-bold text-emerald-800">
+                {printer.statusMessage}
+              </p>
+            )}
+            {printer.errorMessage && (
+              <p className="rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs font-semibold text-rose-700">
+                {printer.errorMessage}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                disabled={printer.printing}
+                onClick={handleTestPrint}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs font-extrabold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              >
+                <Printer className="h-4 w-4" />
+                {printer.printing ? "Imprimindo..." : "Imprimir Cupom Teste"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrinterModalOpen(false)}
+                className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-slate-800"
+              >
+                Fechar
+              </button>
+            </div>
           </div>
         </div>
       )}
     </div>
+
+    {/* Folha térmica 58mm exclusiva para impressão do sistema (window.print) */}
+    {activePrintReceipt && (
+      <div className="thermal-print-only hidden">
+        <ThermalReceiptView receipt={activePrintReceipt} settings={settings} />
+      </div>
+    )}
+    </>
   );
 }
 

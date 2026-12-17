@@ -79,5 +79,28 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  /* Quando imprimindo o cupom térmico 58mm no Caixa */
+  body.printing-thermal-receipt {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.printing-thermal-receipt .thermal-print-only {
+    display: block !important;
+    width: 58mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+
+  body.printing-thermal-receipt .thermal-receipt-paper {
+    max-width: 58mm !important;
+    width: 58mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    padding: 2mm 1.5mm !important;
+  }
 }
 
