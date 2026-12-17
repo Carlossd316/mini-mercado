@@ -63,6 +63,7 @@ import type {
 } from "@/types/database";
 
 type BillingMode = "local" | "external";
+type EntrySetupStep = "choose_mode" | "show_pairing_code" | "ready";
 
 interface ReceiptData extends ThermalReceiptData {
   chipSynced?: boolean;
@@ -75,7 +76,8 @@ export default function CaixaPage() {
   const [cards, setCards] = useState<Card[]>([]);
   const [loadingData, setLoadingData] = useState(true);
 
-  // Modo de cobrança: Local vs Maquininha Externa
+  // Modo de cobrança escolhido apenas na entrada do Caixa
+  const [setupStep, setSetupStep] = useState<EntrySetupStep>("choose_mode");
   const [billingMode, setBillingMode] = useState<BillingMode>("local");
   const [session, setSession] = useState<PosSession | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
@@ -168,6 +170,7 @@ export default function CaixaPage() {
   // Auto-focus inteligente no campo de scanner quando nenhum modal ou busca estiver ativo
   const focusScanner = useCallback(() => {
     if (
+      setupStep !== "ready" ||
       quickRegisterOpen ||
       localPayOpen ||
       externalPayModal !== null ||
@@ -177,7 +180,7 @@ export default function CaixaPage() {
       return;
     }
     barcodeInputRef.current?.focus();
-  }, [quickRegisterOpen, localPayOpen, externalPayModal, receipt, printerModalOpen]);
+  }, [setupStep, quickRegisterOpen, localPayOpen, externalPayModal, receipt, printerModalOpen]);
 
   useEffect(() => {
     focusScanner();
@@ -186,10 +189,12 @@ export default function CaixaPage() {
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
       if (
+        setupStep !== "ready" ||
         quickRegisterOpen ||
         localPayOpen ||
         externalPayModal !== null ||
-        receipt !== null
+        receipt !== null ||
+        printerModalOpen
       ) {
         return;
       }
@@ -203,7 +208,7 @@ export default function CaixaPage() {
     };
     window.addEventListener("keydown", onGlobalKeyDown);
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
-  }, [quickRegisterOpen, localPayOpen, externalPayModal, receipt]);
+  }, [setupStep, quickRegisterOpen, localPayOpen, externalPayModal, receipt, printerModalOpen]);
 
   // Totais do carrinho
   const cartTotal = useMemo(
@@ -431,10 +436,15 @@ export default function CaixaPage() {
     }
   }, []);
 
-  const handleSelectBillingMode = (mode: BillingMode) => {
+  const handleChooseEntryMode = (mode: BillingMode) => {
     playTapSound();
     setBillingMode(mode);
-    if (mode === "external" && !session) {
+    if (mode === "local") {
+      setSetupStep("ready");
+      return;
+    }
+    setSetupStep("show_pairing_code");
+    if (!session) {
       createOrRestoreSession(false);
     }
   };
@@ -791,13 +801,189 @@ export default function CaixaPage() {
 
   const activePrintReceipt = receipt ?? testPrintReceipt;
 
+  // TELA DE ENTRADA DO CAIXA (escolhe Mesmo Aparelho ou Outra Máquina + mostra código só aqui)
+  if (setupStep !== "ready") {
+    return (
+      <div
+        style={{ backgroundColor: settings.background_color }}
+        className="flex min-h-[100dvh] w-full flex-col items-center justify-center p-4"
+      >
+        <div className="w-full max-w-xl">
+          <div className="mb-4 flex items-center justify-between">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-extrabold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Voltar ao Início
+            </Link>
+            <Link
+              href="/personalizar"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-sm hover:bg-slate-50"
+            >
+              <Palette className="h-4 w-4" />
+              Personalizar
+            </Link>
+          </div>
+
+          <div
+            style={{ backgroundColor: settings.card_surface_color }}
+            className="overflow-hidden rounded-[2rem] border border-slate-200/90 shadow-xl"
+          >
+            {/* Topo com a identidade do mercadinho */}
+            <div
+              style={{
+                background: `linear-gradient(135deg, ${settings.primary_color} 0%, ${settings.secondary_color} 150%)`,
+                color: primaryIsDark ? "#ffffff" : "#0f172a",
+              }}
+              className="flex flex-col items-center px-6 py-6 text-center"
+            >
+              <div className="mb-3 w-40">
+                <StoreLogoBox
+                  settings={settings}
+                  size="md"
+                  className="!h-16 !w-full"
+                />
+              </div>
+              <h1 className="text-xl font-black sm:text-2xl">
+                {settings.store_name}
+              </h1>
+              <p className="mt-0.5 text-xs font-semibold opacity-85">
+                {setupStep === "choose_mode"
+                  ? "Antes de abrir o Caixa, escolha como serão feitas as cobranças:"
+                  : "Pareie a Maquininha de Cartão com o código abaixo:"}
+              </p>
+            </div>
+
+            {setupStep === "choose_mode" ? (
+              <div className="p-6">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {/* Opção 1: Mesmo Aparelho */}
+                  <button
+                    type="button"
+                    onClick={() => handleChooseEntryMode("local")}
+                    className="group flex flex-col items-center rounded-3xl border-2 border-slate-200 bg-slate-50/70 p-6 text-center transition hover:-translate-y-0.5 hover:border-emerald-500 hover:bg-emerald-50/40 hover:shadow-md active:scale-[0.98]"
+                  >
+                    <div
+                      style={{
+                        backgroundColor: settings.primary_color,
+                        color: primaryIsDark ? "#ffffff" : "#0f172a",
+                      }}
+                      className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl shadow-md transition-transform group-hover:scale-105"
+                    >
+                      <CreditCard className="h-8 w-8" />
+                    </div>
+                    <h2 className="text-base font-black text-slate-900">
+                      Neste Mesmo Aparelho
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                      Passe os produtos e cobre o cartão NFC ou manual direto aqui nesta tela.
+                    </p>
+                  </button>
+
+                  {/* Opção 2: Outra Máquina (Maquininha Externa) */}
+                  <button
+                    type="button"
+                    onClick={() => handleChooseEntryMode("external")}
+                    className="group flex flex-col items-center rounded-3xl border-2 border-slate-200 bg-slate-50/70 p-6 text-center transition hover:-translate-y-0.5 hover:border-blue-500 hover:bg-blue-50/40 hover:shadow-md active:scale-[0.98]"
+                  >
+                    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-md transition-transform group-hover:scale-105">
+                      <Smartphone className="h-8 w-8" />
+                    </div>
+                    <h2 className="text-base font-black text-slate-900">
+                      Em Outra Máquina
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                      Gera o código de 4 dígitos para conectar um celular como Maquininha NFC.
+                    </p>
+                  </button>
+                </div>
+
+                <p className="mt-5 text-center text-[11px] font-medium text-slate-400">
+                  Depois de entrar, a tela de venda fica limpa e travada no modo escolhido. Para trocar, basta sair e entrar novamente.
+                </p>
+              </div>
+            ) : (
+              <div className="p-6 text-center">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-extrabold text-blue-700">
+                  {realtimeConnected ? (
+                    <>
+                      <Wifi className="h-3.5 w-3.5 text-emerald-600" />
+                      Realtime Online • Pronto para parear
+                    </>
+                  ) : (
+                    <>
+                      <WifiOff className="h-3.5 w-3.5 text-amber-600" />
+                      Conectando Realtime...
+                    </>
+                  )}
+                </span>
+
+                <p className="mt-4 text-xs font-bold uppercase tracking-widest text-slate-500">
+                  Código de Pareamento da Maquininha
+                </p>
+
+                <div className="my-3 inline-flex items-center justify-center rounded-3xl border-2 border-blue-200 bg-blue-50/70 px-8 py-4 font-mono text-5xl font-black tracking-[0.3em] text-blue-800 shadow-inner">
+                  {creatingSession ? "...." : session?.pairing_code ?? "----"}
+                </div>
+
+                <p className="mx-auto max-w-sm text-xs text-slate-500">
+                  Abra a <strong>Maquininha de Cartão</strong> no outro aparelho, digite esse código de 4 dígitos e depois toque no botão abaixo para abrir a tela de vendas.
+                </p>
+
+                <div className="mt-4 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => createOrRestoreSession(true)}
+                    disabled={creatingSession}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${creatingSession ? "animate-spin" : ""}`}
+                    />
+                    Gerar outro código
+                  </button>
+                </div>
+
+                <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => setSetupStep("choose_mode")}
+                    className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3.5 text-sm font-bold text-slate-600 hover:bg-slate-100"
+                  >
+                    ← Voltar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={creatingSession || !session}
+                    onClick={() => {
+                      playApprovedSound();
+                      setSetupStep("ready");
+                    }}
+                    style={{
+                      backgroundColor: settings.checkout_button_color,
+                      color: checkoutIsDark ? "#ffffff" : "#0f172a",
+                    }}
+                    className="flex-1 rounded-2xl px-6 py-3.5 text-base font-black shadow-lg transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+                  >
+                    Abrir Frente de Caixa →
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
     <div
       style={{ backgroundColor: settings.background_color }}
       className="no-print flex h-[100dvh] w-full flex-col overflow-hidden transition-colors duration-200"
     >
-      {/* Cabeçalho compacto fixo do PDV */}
+      {/* Cabeçalho compacto e limpo fixo do PDV (sem seletor de modo nem barra de código) */}
       <header
         style={{
           backgroundColor:
@@ -808,7 +994,7 @@ export default function CaixaPage() {
         }}
         className="shrink-0 z-30 border-b border-black/10 backdrop-blur-md shadow-sm"
       >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
@@ -817,7 +1003,7 @@ export default function CaixaPage() {
                   ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
                   : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-200"
               }`}
-              title="Voltar ao Início"
+              title="Sair do Caixa"
             >
               <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
             </Link>
@@ -836,59 +1022,8 @@ export default function CaixaPage() {
             </div>
           </div>
 
-          {/* Seletor de Modo de Cobrança + Botão Personalizar */}
+          {/* Ações limpas no cabeçalho: apenas Impressora e Personalizar */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <div
-              className={`inline-flex rounded-xl p-0.5 sm:rounded-2xl sm:p-1 ${
-                headerIsDark ? "bg-black/20" : "bg-slate-100"
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => handleSelectBillingMode("local")}
-                style={
-                  billingMode === "local"
-                    ? {
-                        backgroundColor: headerIsDark
-                          ? "#ffffff"
-                          : settings.primary_color,
-                        color: headerIsDark
-                          ? settings.primary_color
-                          : primaryIsDark
-                          ? "#ffffff"
-                          : "#0f172a",
-                      }
-                    : undefined
-                }
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
-                  billingMode === "local"
-                    ? "shadow-sm"
-                    : headerIsDark
-                    ? "text-white/80 hover:text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <CreditCard className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span className="hidden lg:inline">Usar este aparelho para cobrar</span>
-                <span className="lg:hidden">Local</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectBillingMode("external")}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-xs ${
-                  billingMode === "external"
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : headerIsDark
-                    ? "text-white/80 hover:text-white"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <Smartphone className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span className="hidden lg:inline">Conectar Maquininha Externa</span>
-                <span className="lg:hidden">Maquininha</span>
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={() => {
@@ -904,7 +1039,7 @@ export default function CaixaPage() {
               title="Configurar Impressora Bluetooth 58mm"
             >
               <Printer className="h-4 w-4" />
-              <span className="hidden xl:inline">
+              <span className="hidden sm:inline">
                 {printer.connectedName ? "58mm BT" : "Impressora"}
               </span>
               {printer.connectedName && (
@@ -926,53 +1061,6 @@ export default function CaixaPage() {
             </Link>
           </div>
         </div>
-
-        {/* Faixa compacta de Pareamento quando Maquininha Externa está selecionada */}
-        {billingMode === "external" && (
-          <div className="border-t border-blue-100/40 bg-gradient-to-r from-blue-600 to-indigo-700 text-white">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-100">
-                  Pareamento:
-                </span>
-                <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono text-base font-black tracking-[0.2em] text-blue-800 shadow-sm sm:text-lg">
-                  {creatingSession
-                    ? "...."
-                    : session?.pairing_code ?? "----"}
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    realtimeConnected
-                      ? "bg-emerald-400/20 text-emerald-100"
-                      : "bg-amber-400/20 text-amber-100"
-                  }`}
-                >
-                  {realtimeConnected ? (
-                    <>
-                      <Wifi className="h-3 w-3" /> Online
-                    </>
-                  ) : (
-                    <>
-                      <WifiOff className="h-3 w-3" /> Conectando...
-                    </>
-                  )}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => createOrRestoreSession(true)}
-                disabled={creatingSession}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-white/25"
-              >
-                <RefreshCw
-                  className={`h-3 w-3 ${creatingSession ? "animate-spin" : ""}`}
-                />
-                Novo Código
-              </button>
-            </div>
-          </div>
-        )}
       </header>
 
       {/* ÁREA PRINCIPAL TRAVADA NA ALTURA DA TELA (SEM SCROLL GLOBAL) */}
