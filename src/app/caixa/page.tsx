@@ -8,6 +8,8 @@ import {
   Bluetooth,
   CheckCircle2,
   CreditCard,
+  Maximize2,
+  Minimize2,
   Minus,
   Nfc,
   Palette,
@@ -124,8 +126,64 @@ export default function CaixaPage() {
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [printerModalOpen, setPrinterModalOpen] = useState(false);
   const [testPrintReceipt, setTestPrintReceipt] = useState<ThermalReceiptData | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const printer = useThermalPrinter();
+
+  // Controle de Tela Cheia real (Fullscreen API) para Tablet / Desktop
+  const enterFullscreen = useCallback(async () => {
+    if (typeof document === "undefined") return;
+    try {
+      const el = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void>;
+      };
+      if (!document.fullscreenElement) {
+        if (el.requestFullscreen) {
+          await el.requestFullscreen();
+        } else if (el.webkitRequestFullscreen) {
+          await el.webkitRequestFullscreen();
+        }
+      }
+    } catch {
+      // Alguns navegadores (ex: iOS Safari) ignoram requestFullscreen silenciosamente
+    }
+  }, []);
+
+  const exitFullscreen = useCallback(async () => {
+    if (typeof document === "undefined") return;
+    try {
+      const doc = document as Document & {
+        webkitExitFullscreen?: () => Promise<void>;
+      };
+      if (document.fullscreenElement) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      }
+    } catch {}
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    playTapSound();
+    if (isFullscreen) {
+      exitFullscreen();
+    } else {
+      enterFullscreen();
+    }
+  }, [isFullscreen, enterFullscreen, exitFullscreen]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+    };
+  }, []);
 
   const {
     isSupported: isNfcSupported,
@@ -293,9 +351,8 @@ export default function CaixaPage() {
     focusScanner();
   };
 
-  // Submissão do código de barras (Leitor HID USB/Bluetooth + Enter)
-  const handleBarcodeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Leitura do código de barras (SEM <form> submit para o Chrome nunca achar que é cartão de crédito!)
+  const processBarcodeScan = async () => {
     const code = barcodeInput.trim();
     if (!code) return;
     setBarcodeInput("");
@@ -440,6 +497,7 @@ export default function CaixaPage() {
     playTapSound();
     setBillingMode(mode);
     if (mode === "local") {
+      enterFullscreen();
       setSetupStep("ready");
       return;
     }
@@ -958,6 +1016,7 @@ export default function CaixaPage() {
                     disabled={creatingSession || !session}
                     onClick={() => {
                       playApprovedSound();
+                      enterFullscreen();
                       setSetupStep("ready");
                     }}
                     style={{
@@ -994,10 +1053,11 @@ export default function CaixaPage() {
         }}
         className="shrink-0 z-30 border-b border-black/10 backdrop-blur-md shadow-sm"
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex w-full items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
+              onClick={() => exitFullscreen()}
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                 headerIsDark
                   ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
@@ -1022,8 +1082,28 @@ export default function CaixaPage() {
             </div>
           </div>
 
-          {/* Ações limpas no cabeçalho: apenas Impressora e Personalizar */}
+          {/* Ações limpas no cabeçalho: Tela Cheia, Impressora e Personalizar */}
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition sm:px-3 ${
+                headerIsDark
+                  ? "bg-white/15 text-white hover:bg-white/25"
+                  : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              }`}
+              title={isFullscreen ? "Sair da Tela Cheia" : "Entrar em Tela Cheia"}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+              <span className="hidden md:inline">
+                {isFullscreen ? "Sair Tela Cheia" : "Tela Cheia"}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -1049,6 +1129,7 @@ export default function CaixaPage() {
 
             <Link
               href="/personalizar"
+              onClick={() => exitFullscreen()}
               className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition sm:px-3 ${
                 headerIsDark
                   ? "bg-white/15 text-white hover:bg-white/25"
@@ -1063,8 +1144,8 @@ export default function CaixaPage() {
         </div>
       </header>
 
-      {/* ÁREA PRINCIPAL TRAVADA NA ALTURA DA TELA (SEM SCROLL GLOBAL) */}
-      <main className="mx-auto flex w-full max-w-7xl flex-1 min-h-0 flex-col overflow-hidden px-3 py-2.5 sm:px-4 sm:py-3">
+      {/* ÁREA PRINCIPAL 100% TELA CHEIA (SEM SCROLL GLOBAL E SEM MARGENS LATERAIS) */}
+      <main className="flex w-full flex-1 min-h-0 flex-col overflow-hidden px-3 py-2.5 sm:px-5 sm:py-3">
         <SupabaseBanner />
 
         <div className="flex flex-1 min-h-0 flex-col gap-2.5 overflow-hidden md:grid md:grid-cols-12 md:gap-4">
@@ -1174,20 +1255,34 @@ export default function CaixaPage() {
                 </span>
               </div>
 
-              <form onSubmit={handleBarcodeSubmit} className="flex gap-2">
+              <div role="search" className="flex gap-2">
                 <input
                   id="barcode-scanner-input"
+                  name="product_sku_lookup"
                   ref={barcodeInputRef}
-                  type="text"
+                  type="search"
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      processBarcodeScan();
+                    }
+                  }}
                   placeholder="Bipe o código de barras ou digite + Enter..."
                   autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  enterKeyHint="search"
+                  data-lpignore="true"
+                  data-form-type="other"
                   style={{ borderColor: `${settings.primary_color}55` }}
-                  className="w-full rounded-xl border-2 bg-slate-50/60 px-3 py-2 font-mono text-sm font-bold text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-base"
+                  className="w-full rounded-xl border-2 bg-slate-50/60 px-3 py-2 font-mono text-sm font-bold text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:bg-white focus:outline-none sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-base [&::-webkit-search-cancel-button]:hidden"
                 />
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={processBarcodeScan}
                   style={{
                     backgroundColor: settings.primary_color,
                     color: primaryIsDark ? "#ffffff" : "#0f172a",
@@ -1196,7 +1291,7 @@ export default function CaixaPage() {
                 >
                   Passar
                 </button>
-              </form>
+              </div>
 
               {/* Alerta de código não cadastrado */}
               {unknownBarcode && (
