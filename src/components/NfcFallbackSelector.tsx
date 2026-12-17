@@ -12,6 +12,7 @@ interface NfcFallbackSelectorProps {
   disabled?: boolean;
   dark?: boolean;
   title?: string;
+  simpleMode?: boolean;
 }
 
 export function NfcFallbackSelector({
@@ -21,6 +22,7 @@ export function NfcFallbackSelector({
   disabled = false,
   dark = false,
   title = "Entrada alternativa (RFID USB-C ou Cartão Manual)",
+  simpleMode = false,
 }: NfcFallbackSelectorProps) {
   const [rfidInput, setRfidInput] = useState("");
 
@@ -50,7 +52,9 @@ export function NfcFallbackSelector({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Web NFC não é suportado neste navegador/dispositivo (funciona no Chrome Android com HTTPS). Use um leitor RFID USB-C abaixo ou selecione o cartão manualmente.
+            {simpleMode
+              ? "Aproximação indisponível neste aparelho. Selecione o cartão abaixo para pagar:"
+              : "Web NFC não é suportado neste navegador/dispositivo (funciona no Chrome Android com HTTPS). Use um leitor RFID USB-C abaixo ou selecione o cartão manualmente."}
           </span>
         </div>
       )}
@@ -63,7 +67,8 @@ export function NfcFallbackSelector({
         {title}
       </p>
 
-      {/* Entrada para leitor RFID USB-C (emulação de teclado HID) */}
+      {/* Entrada para leitor RFID USB-C (ocultada no modo simples da Maquininha) */}
+      {!simpleMode && (
       <form onSubmit={handleRfidSubmit} className="mb-3 flex gap-2">
         <div className="relative flex-1">
           <Usb
@@ -93,6 +98,7 @@ export function NfcFallbackSelector({
           Ler UID
         </button>
       </form>
+      )}
 
       {/* Seleção manual de cartões cadastrados */}
       {cards.length > 0 ? (
@@ -118,13 +124,15 @@ export function NfcFallbackSelector({
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold">{card.holder_name}</p>
-                  <p
-                    className={`truncate font-mono text-[10px] ${
-                      dark ? "text-slate-400" : "text-slate-500"
-                    }`}
-                  >
-                    {card.nfc_uid}
-                  </p>
+                  {!simpleMode && (
+                    <p
+                      className={`truncate font-mono text-[10px] ${
+                        dark ? "text-slate-400" : "text-slate-500"
+                      }`}
+                    >
+                      {card.nfc_uid}
+                    </p>
+                  )}
                 </div>
               </div>
               <span
