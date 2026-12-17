@@ -570,449 +570,434 @@ export default function MaquininhaPage() {
   const ledError = screen === "REJECTED";
 
   return (
-    <div className="min-h-[100dvh] bg-gradient-to-b from-slate-900 via-slate-950 to-black px-3 py-3 text-white flex flex-col items-center justify-center sm:px-4 sm:py-5">
-      <div className="w-full max-w-[390px]">
-        {/* Botão discreto de voltar fora do chassi da maquininha */}
-        <div className="mb-2.5 flex items-center justify-between px-1">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs font-bold text-slate-300 transition hover:bg-slate-800 hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Voltar
-          </Link>
-          <span className="text-[11px] font-bold tracking-wider uppercase text-slate-500">
-            Terminal de Cartão
-          </span>
-        </div>
-
-        <SupabaseBanner />
-
-        {/* ================================================================= */}
-        {/* CHASSI REALISTA DA MAQUININHA DE CARTÃO                           */}
-        {/* ================================================================= */}
-        <div className="relative overflow-hidden rounded-[2.6rem] border-[3px] border-slate-700/80 bg-gradient-to-b from-[#2b303a] via-[#1f242d] to-[#151921] p-4 shadow-[0_30px_80px_-10px_rgba(0,0,0,0.95),inset_0_2px_2px_rgba(255,255,255,0.14)]">
-          {/* Detalhe de saída de papel / curva superior do terminal */}
-          <div className="mx-auto mb-3 h-1.5 w-24 rounded-full bg-slate-950/90 shadow-inner" />
-
-          {/* ZONA DE APROXIMAÇÃO (4 LEDs verdes + símbolo contactless real) */}
-          <div className="mb-3 flex items-center justify-between rounded-2xl border border-slate-700/70 bg-slate-950/75 px-4 py-2.5 shadow-inner">
-            <div className="flex items-center gap-2">
-              <span
-                className={`h-2.5 w-2.5 rounded-full transition-all ${
-                  ledError
-                    ? "bg-rose-500 shadow-[0_0_10px_#f43f5e]"
-                    : led1On
-                    ? "bg-emerald-400 shadow-[0_0_9px_#34d399]"
-                    : "bg-slate-700"
-                }`}
-              />
-              <span
-                className={`h-2.5 w-2.5 rounded-full transition-all ${
-                  ledError
-                    ? "bg-rose-500/40"
-                    : led2On
-                    ? "bg-emerald-400 shadow-[0_0_9px_#34d399]"
-                    : "bg-slate-700"
-                }`}
-              />
-              <span
-                className={`h-2.5 w-2.5 rounded-full transition-all ${
-                  led3On
-                    ? "bg-emerald-400 shadow-[0_0_9px_#34d399]"
-                    : "bg-slate-700"
-                }`}
-              />
-              <span
-                className={`h-2.5 w-2.5 rounded-full transition-all ${
-                  led4On
-                    ? "bg-emerald-400 shadow-[0_0_9px_#34d399]"
-                    : "bg-slate-700"
-                }`}
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 text-slate-300">
-              <Wifi
-                className={`h-4 w-4 rotate-90 transition ${
-                  screen === "WAITING_PAYMENT" || screen === "CHECK_BALANCE"
-                    ? "animate-pulse text-emerald-400"
-                    : "text-slate-400"
-                }`}
-              />
-              <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-300">
-                Aproxime aqui
-              </span>
-            </div>
-          </div>
-
-          {/* =============================================================== */}
-          {/* VISOR LCD DIGITAL DA MAQUININHA                                 */}
-          {/* =============================================================== */}
-          <div className="overflow-hidden rounded-[1.5rem] border-[3px] border-slate-950 bg-[#0b1220] shadow-[inset_0_4px_20px_rgba(0,0,0,0.85)]">
-            {/* Barra de status interna do LCD (nome da loja, sinal, bateria) */}
-            <div className="flex items-center justify-between border-b border-slate-800/90 bg-slate-900/90 px-3.5 py-1.5 text-[10px] font-bold text-slate-300">
-              <span className="truncate max-w-[175px]">
-                {settings.store_name}
-              </span>
-              <div className="flex items-center gap-2 shrink-0">
-                {session ? (
-                  <span
-                    className={`inline-flex items-center gap-1 ${
-                      realtimeOnline ? "text-emerald-400" : "text-amber-400"
-                    }`}
-                  >
-                    {realtimeOnline ? (
-                      <Wifi className="h-3 w-3" />
-                    ) : (
-                      <WifiOff className="h-3 w-3" />
-                    )}
-                    #{session.pairing_code}
-                  </span>
-                ) : (
-                  <span className="text-slate-500">Avulsa</span>
-                )}
-                <BatteryFull className="h-3.5 w-3.5 text-emerald-400" />
+    <div className="h-[100dvh] w-full overflow-hidden bg-[#0b1220] text-white sm:flex sm:items-center sm:justify-center sm:bg-slate-950 sm:p-4">
+      {/* NO CELULAR: 100% TELA CHEIA SEM MOLDURA (O próprio celular É a maquininha!) */}
+      {/* NO DESKTOP/TABLET: centralizado em proporção de terminal POS */}
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-gradient-to-b from-[#131a26] via-[#0d1422] to-[#11161f] sm:h-[min(860px,95dvh)] sm:max-w-[430px] sm:rounded-[2rem] sm:border sm:border-slate-700/80 sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)]">
+        {/* TOPO: Barra de status da maquininha + 4 LEDs + Voltar discreto */}
+        <header className="shrink-0 border-b border-slate-800/90 bg-[#0b101b] px-4 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link
+                href="/"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-800/90 text-slate-300 transition hover:bg-slate-700 hover:text-white active:scale-95"
+                title="Voltar ao Início"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold text-white">
+                  {settings.store_name}
+                </p>
+                <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                  {session ? (
+                    <span
+                      className={`inline-flex items-center gap-1 ${
+                        realtimeOnline ? "text-emerald-400" : "text-amber-400"
+                      }`}
+                    >
+                      {realtimeOnline ? (
+                        <Wifi className="h-3 w-3" />
+                      ) : (
+                        <WifiOff className="h-3 w-3" />
+                      )}
+                      Caixa #{session.pairing_code}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Modo Avulso</span>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Área principal do visor LCD */}
-            <div className="flex min-h-[250px] flex-col justify-between p-4">
-              {/* TELA 1: IDLE / ESPERA */}
-              {screen === "IDLE" && (
-                <div className="flex flex-1 flex-col justify-between">
-                  {session ? (
-                    <div className="my-auto rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-center">
-                      <p className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-300">
-                        Maquininha Pronta
-                      </p>
-                      <p className="mt-1 text-base font-black text-white">
-                        Aguardando Caixa...
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-400">
-                        Ou digite um valor no teclado abaixo
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleDisconnect}
-                        className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-slate-900/90 px-2.5 py-1 text-[10px] font-bold text-slate-400 hover:text-white"
-                      >
-                        <Link2Off className="h-3 w-3" />
-                        Trocar Caixa
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="my-auto text-center">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
-                        Conectar ao Caixa
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        Digite o código de 4 números no teclado:
-                      </p>
-
-                      {/* 4 caixinhas do código */}
-                      <div className="mt-3 flex justify-center gap-2">
-                        {[0, 1, 2, 3].map((idx) => (
-                          <div
-                            key={idx}
-                            className={`flex h-11 w-11 items-center justify-center rounded-xl border-2 font-mono text-2xl font-black transition ${
-                              pairingInput[idx]
-                                ? "border-emerald-400 bg-emerald-500/15 text-white"
-                                : "border-slate-700 bg-slate-900 text-slate-600"
-                            }`}
-                          >
-                            {pairingInput[idx] || "•"}
-                          </div>
-                        ))}
-                      </div>
-
-                      {pairingLoading && (
-                        <p className="mt-2 text-[11px] font-bold text-cyan-300">
-                          Conectando...
-                        </p>
-                      )}
-                      {pairingError && (
-                        <p className="mt-2 text-[11px] font-bold text-rose-400">
-                          {pairingError}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Atalhos rápidos dentro do visor */}
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapSound();
-                        setCentsString("");
-                        setScreen("MANUAL_AMOUNT");
-                      }}
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-800/90 border border-slate-700/80 py-2.5 text-[11px] font-extrabold text-white transition hover:bg-slate-700 active:scale-95"
-                    >
-                      <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
-                      Cobrar Valor
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapSound();
-                        setScreen("CHECK_BALANCE");
-                      }}
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-800/90 border border-slate-700/80 py-2.5 text-[11px] font-extrabold text-white transition hover:bg-slate-700 active:scale-95"
-                    >
-                      <Search className="h-3.5 w-3.5 text-cyan-400" />
-                      Ver Saldo
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TELA 2: DIGITANDO VALOR AVULSO */}
-              {screen === "MANUAL_AMOUNT" && (
-                <div className="flex flex-1 flex-col items-center justify-center text-center">
-                  <span className="rounded-full bg-emerald-500/15 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                    Digite o Valor
-                  </span>
-                  <p className="mt-3 font-mono text-4xl font-black tracking-tight text-white">
-                    {formatBRL(manualAmountValue)}
-                  </p>
-                  <p className="mt-3 text-[11px] text-slate-400">
-                    Use o teclado abaixo e aperte o botão{" "}
-                    <strong className="text-emerald-400">VERDE</strong> para cobrar
-                  </p>
-                </div>
-              )}
-
-              {/* TELA 3: AGUARDANDO APROXIMAÇÃO DO CARTÃO */}
-              {screen === "WAITING_PAYMENT" && (
-                <div className="flex flex-1 flex-col items-center justify-between text-center">
-                  <div>
-                    <span className="inline-block rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                      {activeSource === "caixa" && activeItemsCount > 0
-                        ? `Compra • ${activeItemsCount} ${
-                            activeItemsCount === 1 ? "item" : "itens"
-                          }`
-                        : "Pagamento por Aproximação"}
-                    </span>
-                    <p className="mt-1 font-mono text-4xl font-black text-white">
-                      {formatBRL(activeAmount)}
-                    </p>
-                  </div>
-
-                  <div className="my-3 flex flex-col items-center">
-                    <div className="relative flex h-16 w-16 items-center justify-center">
-                      <span className="animate-nfc-ring absolute inset-0 rounded-full border-2 border-emerald-400" />
-                      <span className="animate-nfc-ring-delayed absolute inset-0 rounded-full border-2 border-emerald-400" />
-                      <div className="relative flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-lg">
-                        <Wifi className="h-6 w-6 rotate-90" />
-                      </div>
-                    </div>
-                    <p className="mt-2.5 text-xs font-black uppercase tracking-wider text-emerald-300">
-                      {processing
-                        ? "PROCESSANDO PAGAMENTO..."
-                        : "APROXIME O CARTÃO"}
-                    </p>
-
-                    {isNfcSupported &&
-                      (needsGesture || nfcStatus !== "scanning") &&
-                      !processing && (
-                        <button
-                          type="button"
-                          onClick={activateContactlessForPayment}
-                          className="mt-2 rounded-lg bg-emerald-500 px-3 py-1 text-[11px] font-extrabold text-slate-950"
-                        >
-                          Ativar Aproximação
-                        </button>
-                      )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowManualCards((v) => !v)}
-                    className="text-[11px] font-bold text-slate-400 underline-offset-2 hover:text-white hover:underline"
-                  >
-                    {showManualCards
-                      ? "Ocultar lista de cartões"
-                      : "Escolher cartão na tela"}
-                  </button>
-                </div>
-              )}
-
-              {/* TELA 4: CONSULTAR SALDO */}
-              {screen === "CHECK_BALANCE" && (
-                <div className="flex flex-1 flex-col items-center justify-between text-center">
-                  <span className="rounded-full bg-cyan-500/15 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-cyan-300">
-                    Consultar Saldo
-                  </span>
-
-                  <div className="my-4 flex flex-col items-center">
-                    <div className="relative flex h-16 w-16 items-center justify-center">
-                      <span className="animate-nfc-ring absolute inset-0 rounded-full border-2 border-cyan-400" />
-                      <div className="relative flex h-12 w-12 items-center justify-center rounded-full bg-cyan-500 text-slate-950">
-                        <CreditCard className="h-6 w-6" />
-                      </div>
-                    </div>
-                    <p className="mt-3 text-xs font-black uppercase tracking-wider text-cyan-200">
-                      Aproxime o cartão para ver o saldo
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowManualCards((v) => !v)}
-                    className="text-[11px] font-bold text-slate-400 hover:text-white hover:underline"
-                  >
-                    {showManualCards
-                      ? "Ocultar lista de cartões"
-                      : "Escolher cartão na tela"}
-                  </button>
-                </div>
-              )}
-
-              {/* TELA 5: RESULTADO DO SALDO */}
-              {screen === "BALANCE_RESULT" && balanceCard && (
-                <div className="flex flex-1 flex-col justify-center">
-                  <VirtualCard
-                    holderName={balanceCard.holder_name}
-                    cardColor={balanceCard.card_color}
-                    balance={balanceCard.balance}
-                    active={balanceCard.active}
-                    compact
-                  />
-                  <p className="mt-2.5 text-center text-[11px] text-slate-400">
-                    Aperte <strong className="text-emerald-400">VERDE</strong> ou{" "}
-                    <strong className="text-rose-400">VERMELHO</strong> para voltar
-                  </p>
-                </div>
-              )}
-
-              {/* TELA 6: APROVADO! */}
-              {screen === "APPROVED" && approvedData && (
-                <div className="flex flex-1 flex-col items-center justify-center text-center">
-                  <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 ring-4 ring-emerald-500/30">
-                    <CheckCircle2 className="h-9 w-9" />
-                  </div>
-                  <h2 className="text-2xl font-black tracking-wide text-emerald-400">
-                    APROVADO!
-                  </h2>
-                  <p className="mt-0.5 text-sm font-bold text-white">
-                    {approvedData.cardName}
-                  </p>
-                  <p className="font-mono text-xs text-slate-400">
-                    Valor pago: {formatBRL(approvedData.amount)}
-                  </p>
-                  <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-extrabold text-emerald-300">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Novo saldo: {formatBRL(approvedData.newBalance)}
-                  </div>
-                </div>
-              )}
-
-              {/* TELA 7: RECUSADO */}
-              {screen === "REJECTED" && (
-                <div className="flex flex-1 flex-col items-center justify-center text-center">
-                  <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/20 text-rose-400 ring-4 ring-rose-500/30">
-                    <XCircle className="h-9 w-9" />
-                  </div>
-                  <h2 className="text-xl font-black tracking-wide text-rose-400">
-                    NÃO APROVADO
-                  </h2>
-                  <p className="mt-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200">
-                    {rejectedReason}
-                  </p>
-                </div>
-              )}
+            {/* 4 LEDs verdes clássicos de maquininha + bateria */}
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1.5 border border-slate-800">
+                <span
+                  className={`h-2 w-2 rounded-full transition-all ${
+                    ledError
+                      ? "bg-rose-500 shadow-[0_0_8px_#f43f5e]"
+                      : led1On
+                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                      : "bg-slate-700"
+                  }`}
+                />
+                <span
+                  className={`h-2 w-2 rounded-full transition-all ${
+                    ledError
+                      ? "bg-rose-500/40"
+                      : led2On
+                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                      : "bg-slate-700"
+                  }`}
+                />
+                <span
+                  className={`h-2 w-2 rounded-full transition-all ${
+                    led3On
+                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                      : "bg-slate-700"
+                  }`}
+                />
+                <span
+                  className={`h-2 w-2 rounded-full transition-all ${
+                    led4On
+                      ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
+                      : "bg-slate-700"
+                  }`}
+                />
+              </div>
+              <BatteryFull className="h-4 w-4 text-emerald-400" />
             </div>
           </div>
+        </header>
 
-          {/* =============================================================== */}
-          {/* TECLADO FÍSICO REALISTA DE MAQUININHA DE CARTÃO                 */}
-          {/* =============================================================== */}
-          <div className="mt-4 rounded-3xl border border-slate-800/90 bg-slate-950/55 p-3 shadow-inner">
-            {/* Grade 3x4 de teclas numéricas com letras */}
-            <div className="grid grid-cols-3 gap-2">
-              {KEYPAD_NUMBERS.map((item) => (
-                <button
-                  key={item.digit}
-                  type="button"
-                  onClick={() => handlePhysicalNumberKey(item.digit)}
-                  className="group flex h-12 flex-col items-center justify-center rounded-xl border border-slate-600/60 bg-gradient-to-b from-slate-700 to-slate-800 shadow-[0_3px_0_#0f172a] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
-                >
-                  <span className="text-lg font-black leading-none text-white">
-                    {item.digit}
-                  </span>
-                  {item.letters && (
-                    <span className="mt-0.5 text-[8px] font-bold tracking-widest text-slate-400">
-                      {item.letters}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* 3 Teclas Clássicas Coloridas: VERMELHO (Cancela), AMARELO (Corrige), VERDE (Entra) */}
-            <div className="mt-2.5 grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={handleRedCancelKey}
-                className="flex h-12 flex-col items-center justify-center rounded-xl border border-rose-400/50 bg-gradient-to-b from-rose-500 to-red-700 text-white shadow-[0_3px_0_#7f1d1d] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
-              >
-                <X className="h-4 w-4 stroke-[3]" />
-                <span className="mt-0.5 text-[9px] font-black uppercase tracking-wider">
-                  Cancela
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleYellowClearKey}
-                className="flex h-12 flex-col items-center justify-center rounded-xl border border-amber-300/60 bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-[0_3px_0_#78350f] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
-              >
-                <CornerDownLeft className="h-4 w-4 stroke-[3]" />
-                <span className="mt-0.5 text-[9px] font-black uppercase tracking-wider">
-                  Corrige
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleGreenConfirmKey}
-                className="flex h-12 flex-col items-center justify-center rounded-xl border border-emerald-300/60 bg-gradient-to-b from-emerald-500 to-green-700 text-white shadow-[0_3px_0_#14532d] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
-              >
-                <Check className="h-4 w-4 stroke-[3]" />
-                <span className="mt-0.5 text-[9px] font-black uppercase tracking-wider">
-                  Entra
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Detalhe de entrada de cartão na base do chassi */}
-          <div className="mx-auto mt-3.5 flex items-center justify-center gap-2">
-            <div className="h-1.5 w-28 rounded-full bg-black/80 border-b border-slate-700/60" />
-          </div>
+        <div className="px-3 pt-2 empty:hidden">
+          <SupabaseBanner />
         </div>
 
-        {/* Seleção manual de cartões (aparece se o usuário abrir ou se aparelho não tiver leitura por aproximação) */}
-        {(screen === "WAITING_PAYMENT" || screen === "CHECK_BALANCE") &&
-          (!isNfcSupported || showManualCards) && (
-            <div className="mt-3">
-              <NfcFallbackSelector
-                cards={cards}
-                isNfcSupported={isNfcSupported}
-                disabled={processing}
-                dark
-                simpleMode
-                title="Selecionar cartão"
-                onSelectUid={(uid) => {
-                  if (screen === "WAITING_PAYMENT") {
-                    processPaymentTap(uid, false);
-                  } else {
-                    processBalanceTap(uid);
-                  }
-                }}
+        {/* ================================================================= */}
+        {/* METADE SUPERIOR: VISOR FULLSCREEN DA MAQUININHA                   */}
+        {/* ================================================================= */}
+        <section className="flex flex-1 min-h-0 flex-col justify-between px-5 py-4 overflow-y-auto">
+          {/* TELA 1: IDLE / ESPERA */}
+          {screen === "IDLE" && (
+            <div className="flex flex-1 flex-col justify-between">
+              {session ? (
+                <div className="my-auto flex flex-col items-center text-center">
+                  <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    <Wifi className="h-7 w-7 rotate-90" />
+                  </div>
+                  <span className="rounded-full bg-emerald-500/15 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-emerald-300">
+                    Maquininha Pronta
+                  </span>
+                  <p className="mt-2 text-2xl font-black text-white">
+                    Aguardando Caixa...
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Ou digite um valor direto nos números abaixo
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleDisconnect}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs font-bold text-slate-400 hover:text-white"
+                  >
+                    <Link2Off className="h-3.5 w-3.5" />
+                    Trocar Caixa
+                  </button>
+                </div>
+              ) : (
+                <div className="my-auto flex flex-col items-center text-center">
+                  <span className="rounded-full bg-emerald-500/15 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-emerald-300">
+                    Conectar ao Caixa
+                  </span>
+                  <p className="mt-2 text-sm font-bold text-slate-200">
+                    Digite o código de 4 números no teclado
+                  </p>
+
+                  {/* 4 caixinhas do código */}
+                  <div className="mt-4 flex justify-center gap-2.5">
+                    {[0, 1, 2, 3].map((idx) => (
+                      <div
+                        key={idx}
+                        className={`flex h-14 w-14 items-center justify-center rounded-2xl border-2 font-mono text-3xl font-black transition ${
+                          pairingInput[idx]
+                            ? "border-emerald-400 bg-emerald-500/15 text-white"
+                            : "border-slate-700 bg-slate-900/90 text-slate-600"
+                        }`}
+                      >
+                        {pairingInput[idx] || "•"}
+                      </div>
+                    ))}
+                  </div>
+
+                  {pairingLoading && (
+                    <p className="mt-3 text-xs font-bold text-cyan-300">
+                      Conectando...
+                    </p>
+                  )}
+                  {pairingError && (
+                    <p className="mt-3 text-xs font-bold text-rose-400">
+                      {pairingError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Atalhos rápidos na base do visor */}
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSound();
+                    setCentsString("");
+                    setScreen("MANUAL_AMOUNT");
+                  }}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-800/80 py-3 text-xs font-extrabold text-white transition hover:bg-slate-700 active:scale-95"
+                >
+                  <DollarSign className="h-4 w-4 text-emerald-400" />
+                  Cobrar Valor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSound();
+                    setScreen("CHECK_BALANCE");
+                  }}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-slate-700/80 bg-slate-800/80 py-3 text-xs font-extrabold text-white transition hover:bg-slate-700 active:scale-95"
+                >
+                  <Search className="h-4 w-4 text-cyan-400" />
+                  Ver Saldo
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TELA 2: DIGITANDO VALOR AVULSO */}
+          {screen === "MANUAL_AMOUNT" && (
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
+              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                Cobrar Valor
+              </span>
+              <p className="mt-4 font-mono text-5xl font-black tracking-tight text-white">
+                {formatBRL(manualAmountValue)}
+              </p>
+              <p className="mt-4 text-xs text-slate-400">
+                Digite no teclado abaixo e aperte{" "}
+                <strong className="text-emerald-400">ENTRA</strong>
+              </p>
+            </div>
+          )}
+
+          {/* TELA 3: AGUARDANDO APROXIMAÇÃO DO CARTÃO */}
+          {screen === "WAITING_PAYMENT" && (
+            <div className="flex flex-1 flex-col items-center justify-between text-center">
+              <div className="pt-1">
+                <span className="inline-block rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                  {activeSource === "caixa" && activeItemsCount > 0
+                    ? `Compra • ${activeItemsCount} ${
+                        activeItemsCount === 1 ? "item" : "itens"
+                      }`
+                    : "Aproximação"}
+                </span>
+                <p className="mt-2 font-mono text-5xl font-black tracking-tight text-white">
+                  {formatBRL(activeAmount)}
+                </p>
+              </div>
+
+              <div className="my-3 flex flex-col items-center">
+                <div className="relative flex h-20 w-20 items-center justify-center">
+                  <span className="animate-nfc-ring absolute inset-0 rounded-full border-2 border-emerald-400" />
+                  <span className="animate-nfc-ring-delayed absolute inset-0 rounded-full border-2 border-emerald-400" />
+                  <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-lg">
+                    <Wifi className="h-7 w-7 rotate-90" />
+                  </div>
+                </div>
+                <p className="mt-3 text-sm font-black uppercase tracking-wider text-emerald-300">
+                  {processing ? "PROCESSANDO..." : "APROXIME O CARTÃO"}
+                </p>
+
+                {isNfcSupported &&
+                  (needsGesture || nfcStatus !== "scanning") &&
+                  !processing && (
+                    <button
+                      type="button"
+                      onClick={activateContactlessForPayment}
+                      className="mt-2.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-extrabold text-slate-950"
+                    >
+                      Ativar Aproximação
+                    </button>
+                  )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowManualCards(true)}
+                className="rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700"
+              >
+                Escolher cartão na tela
+              </button>
+            </div>
+          )}
+
+          {/* TELA 4: CONSULTAR SALDO */}
+          {screen === "CHECK_BALANCE" && (
+            <div className="flex flex-1 flex-col items-center justify-between text-center">
+              <span className="rounded-full bg-cyan-500/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                Consultar Saldo
+              </span>
+
+              <div className="my-4 flex flex-col items-center">
+                <div className="relative flex h-20 w-20 items-center justify-center">
+                  <span className="animate-nfc-ring absolute inset-0 rounded-full border-2 border-cyan-400" />
+                  <div className="relative flex h-14 w-14 items-center justify-center rounded-full bg-cyan-500 text-slate-950">
+                    <CreditCard className="h-7 w-7" />
+                  </div>
+                </div>
+                <p className="mt-3 text-sm font-black uppercase tracking-wider text-cyan-200">
+                  Aproxime o cartão
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowManualCards(true)}
+                className="rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700"
+              >
+                Escolher cartão na tela
+              </button>
+            </div>
+          )}
+
+          {/* TELA 5: RESULTADO DO SALDO */}
+          {screen === "BALANCE_RESULT" && balanceCard && (
+            <div className="flex flex-1 flex-col justify-center">
+              <VirtualCard
+                holderName={balanceCard.holder_name}
+                cardColor={balanceCard.card_color}
+                balance={balanceCard.balance}
+                active={balanceCard.active}
+                compact
               />
+              <p className="mt-3 text-center text-xs text-slate-400">
+                Aperte <strong className="text-emerald-400">ENTRA</strong> ou{" "}
+                <strong className="text-rose-400">CANCELA</strong> para voltar
+              </p>
+            </div>
+          )}
+
+          {/* TELA 6: APROVADO! */}
+          {screen === "APPROVED" && approvedData && (
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
+              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 ring-4 ring-emerald-500/30">
+                <CheckCircle2 className="h-10 w-10" />
+              </div>
+              <h2 className="text-3xl font-black tracking-wide text-emerald-400">
+                APROVADO!
+              </h2>
+              <p className="mt-1 text-base font-bold text-white">
+                {approvedData.cardName}
+              </p>
+              <p className="font-mono text-sm text-slate-400">
+                Pago: {formatBRL(approvedData.amount)}
+              </p>
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-2 text-sm font-extrabold text-emerald-300">
+                <Sparkles className="h-4 w-4" />
+                Novo saldo: {formatBRL(approvedData.newBalance)}
+              </div>
+            </div>
+          )}
+
+          {/* TELA 7: RECUSADO */}
+          {screen === "REJECTED" && (
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
+              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/20 text-rose-400 ring-4 ring-rose-500/30">
+                <XCircle className="h-10 w-10" />
+              </div>
+              <h2 className="text-2xl font-black tracking-wide text-rose-400">
+                NÃO APROVADO
+              </h2>
+              <p className="mt-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-200">
+                {rejectedReason}
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* ================================================================= */}
+        {/* METADE INFERIOR: TECLADO FULLSCREEN DA MAQUININHA                 */}
+        {/* ================================================================= */}
+        <section className="shrink-0 border-t-2 border-slate-800 bg-gradient-to-b from-[#1a1f29] to-[#11151d] px-3.5 pb-4 pt-3">
+          {/* Grade 3x4 de teclas numéricas com letras */}
+          <div className="grid grid-cols-3 gap-2">
+            {KEYPAD_NUMBERS.map((item) => (
+              <button
+                key={item.digit}
+                type="button"
+                onClick={() => handlePhysicalNumberKey(item.digit)}
+                className="flex h-[52px] flex-col items-center justify-center rounded-2xl border border-slate-600/60 bg-gradient-to-b from-slate-700 to-slate-800 shadow-[0_3px_0_#090d16] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
+              >
+                <span className="text-xl font-black leading-none text-white">
+                  {item.digit}
+                </span>
+                {item.letters && (
+                  <span className="mt-0.5 text-[9px] font-bold tracking-widest text-slate-400">
+                    {item.letters}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* 3 Teclas Clássicas Coloridas: VERMELHO (Cancela), AMARELO (Corrige), VERDE (Entra) */}
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={handleRedCancelKey}
+              className="flex h-14 flex-col items-center justify-center rounded-2xl border border-rose-400/50 bg-gradient-to-b from-rose-500 to-red-700 text-white shadow-[0_3px_0_#7f1d1d] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
+            >
+              <X className="h-5 w-5 stroke-[3]" />
+              <span className="mt-0.5 text-[10px] font-black uppercase tracking-wider">
+                Cancela
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleYellowClearKey}
+              className="flex h-14 flex-col items-center justify-center rounded-2xl border border-amber-300/60 bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 shadow-[0_3px_0_#78350f] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
+            >
+              <CornerDownLeft className="h-5 w-5 stroke-[3]" />
+              <span className="mt-0.5 text-[10px] font-black uppercase tracking-wider">
+                Corrige
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleGreenConfirmKey}
+              className="flex h-14 flex-col items-center justify-center rounded-2xl border border-emerald-300/60 bg-gradient-to-b from-emerald-500 to-green-700 text-white shadow-[0_3px_0_#14532d] transition active:translate-y-[2px] active:shadow-none hover:brightness-110"
+            >
+              <Check className="h-5 w-5 stroke-[3]" />
+              <span className="mt-0.5 text-[10px] font-black uppercase tracking-wider">
+                Entra
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* Gaveta sobreposta para seleção manual de cartões (não gera scroll na maquininha) */}
+        {(screen === "WAITING_PAYMENT" || screen === "CHECK_BALANCE") &&
+          showManualCards && (
+            <div className="absolute inset-0 z-30 flex flex-col justify-end bg-black/70 backdrop-blur-xs">
+              <div className="rounded-t-3xl border-t border-slate-700 bg-slate-900 p-4 shadow-2xl">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-sm font-extrabold text-white">
+                    Escolha o Cartão
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowManualCards(false)}
+                    className="rounded-xl bg-slate-800 p-2 text-slate-300 hover:bg-slate-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <NfcFallbackSelector
+                  cards={cards}
+                  isNfcSupported={isNfcSupported}
+                  disabled={processing}
+                  dark
+                  simpleMode
+                  title="Toque no cartão para passar"
+                  onSelectUid={(uid) => {
+                    if (screen === "WAITING_PAYMENT") {
+                      processPaymentTap(uid, false);
+                    } else {
+                      processBalanceTap(uid);
+                    }
+                  }}
+                />
+              </div>
             </div>
           )}
       </div>
