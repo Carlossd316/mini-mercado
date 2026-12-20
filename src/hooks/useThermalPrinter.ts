@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  buildBluetoothPrintSchemeUrl,
   buildEscPosReceiptBytes,
   uint8ArrayToBase64,
   type ThermalReceiptData,
 } from "@/lib/escpos";
 import type { StoreSettings } from "@/lib/storeSettings";
 
-export type PrinterMode = "bluetooth" | "rawbt" | "system";
+export type PrinterMode = "bluetooth" | "bluetoothprint" | "rawbt" | "system";
 
 const PRINTER_MODE_KEY = "mini_mercado_printer_mode_v1";
 
@@ -41,7 +42,12 @@ export function useThermalPrinter() {
     setBtSupported(supported);
 
     const saved = localStorage.getItem(PRINTER_MODE_KEY) as PrinterMode | null;
-    if (saved === "bluetooth" || saved === "rawbt" || saved === "system") {
+    if (
+      saved === "bluetooth" ||
+      saved === "bluetoothprint" ||
+      saved === "rawbt" ||
+      saved === "system"
+    ) {
       setModeState(saved);
     } else {
       setModeState(supported ? "bluetooth" : "system");
@@ -111,7 +117,7 @@ export function useThermalPrinter() {
       if (!writableChar) {
         server.disconnect();
         throw new Error(
-          "Impressora pareada, mas usa Bluetooth Clássico (SPP). No Android, selecione o modo 'RawBT (BT Clássico)' ou no PC use 'Impressora do Sistema (58mm)'."
+          "Impressora pareada, mas usa Bluetooth Clássico (SPP). No Android, selecione o modo 'Bluetooth Print (Android — Gratuito)' ou 'RawBT'; no PC use 'Impressora do Sistema (58mm)'."
         );
       }
 
@@ -166,6 +172,7 @@ export function useThermalPrinter() {
   /**
    * Imprime o cupom fiscal fictício de acordo com o modo ativo:
    * - bluetooth: envia ESC/POS direto para a 58M-BT via BLE (conecta se ainda não estiver conectada)
+   * - bluetoothprint: envia JSON de comandos via `my.bluetoothprint.scheme://` para o app gratuito Bluetooth Print (Android)
    * - rawbt: envia ESC/POS em Base64 direto para o app RawBT no Android (Bluetooth Clássico SPP)
    * - system: aciona window.print() com o layout térmico 58mm pronto
    */
@@ -187,6 +194,14 @@ export function useThermalPrinter() {
           window.print();
           setPrinting(false);
           setStatusMessage("Enviado para a impressora!");
+          return true;
+        }
+
+        if (activeMode === "bluetoothprint") {
+          const schemeUrl = buildBluetoothPrintSchemeUrl(receipt, settings);
+          window.location.href = schemeUrl;
+          setStatusMessage("Cupom enviado para o app Bluetooth Print!");
+          setPrinting(false);
           return true;
         }
 

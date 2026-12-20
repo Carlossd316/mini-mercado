@@ -2020,6 +2020,8 @@ export default function CaixaPage() {
                   <Bluetooth className="h-3 w-3 text-blue-600" />
                   {printer.mode === "bluetooth"
                     ? printer.connectedName || "BT 58mm"
+                    : printer.mode === "bluetoothprint"
+                    ? "Bluetooth Print"
                     : printer.mode === "rawbt"
                     ? "RawBT"
                     : "Sistema 58mm"}
@@ -2124,6 +2126,28 @@ export default function CaixaPage() {
                 </div>
                 <p className="mt-1 text-xs text-slate-600">
                   Imprime direto pelo Chrome (Android/PC) sem precisar de nenhum app extra. Conecte uma vez e os cupons saem automático!
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => printer.setMode("bluetoothprint")}
+                className={`w-full rounded-2xl border-2 p-3 text-left transition ${
+                  printer.mode === "bluetoothprint"
+                    ? "border-emerald-500 bg-emerald-50/70"
+                    : "border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-extrabold text-slate-900">
+                    Bluetooth Print (Android — Gratuito)
+                  </span>
+                  <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    Recomendado SPP
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  Envia o cupom (texto, total e QR Code) direto para o app gratuito Bluetooth Print via esquema local, sem precisar do RawBT Premium.
                 </p>
               </button>
 

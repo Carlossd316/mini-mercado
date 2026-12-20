@@ -378,3 +378,153 @@ export function uint8ArrayToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+// ============================================================================
+// APP "BLUETOOTH PRINT" (Mate Technologies — Android gratuito via URL scheme)
+// Padrão JSON:
+//  - Texto:   { type: 0, content: "...", bold: 0|1, align: 0|1|2, format: 0|1|2|3 }
+//  - QR Code: { type: 3, value: "...", size: 20, align: 1 }
+// ============================================================================
+export type BluetoothPrintTextCommand = {
+  type: 0;
+  content: string;
+  bold: 0 | 1;
+  align: 0 | 1 | 2;
+  format: 0 | 1 | 2 | 3;
+};
+
+export type BluetoothPrintQrCommand = {
+  type: 3;
+  value: string;
+  size: number;
+  align: 0 | 1 | 2;
+};
+
+export type BluetoothPrintCommand =
+  | BluetoothPrintTextCommand
+  | BluetoothPrintQrCommand;
+
+/**
+ * Monta o array JSON de comandos de impressão 58mm (~32 colunas)
+ * no formato do app Bluetooth Print (Mate Technologies).
+ */
+export function buildBluetoothPrintCommands(
+  receipt: ThermalReceiptData,
+  settings: StoreSettings
+): BluetoothPrintCommand[] {
+  const commands: BluetoothPrintCommand[] = [];
+
+  const addText = (
+    content: string,
+    opts?: { bold?: 0 | 1; align?: 0 | 1 | 2; format?: 0 | 1 | 2 | 3 }
+  ) => {
+    commands.push({
+      type: 0,
+      content,
+      bold: opts?.bold ?? 0,
+      align: opts?.align ?? 0,
+      format: opts?.format ?? 0,
+    });
+  };
+
+  const divider = "-".repeat(LINE_WIDTH);
+
+  // 1. Cabeçalho da loja (centralizado em negrito)
+  for (const line of wrapText(settings.store_name.toUpperCase(), LINE_WIDTH)) {
+    addText(line, { bold: 1, align: 1, format: 1 });
+  }
+  addText("CNPJ: 00.000.000/0001-99", { align: 1 });
+  if (settings.store_subtitle) {
+    addText(sanitizeEscPosText(settings.store_subtitle).slice(0, LINE_WIDTH), {
+      align: 1,
+    });
+  }
+  addText("MERCADINHO INFANTIL - BRINQUEDO", { align: 1 });
+  addText(divider, { align: 1 });
+
+  addText("DANFE NFC-e - CUPOM FICTICIO", { bold: 1, align: 1 });
+  addText("SEM VALOR FISCAL", { align: 1 });
+  addText(divider, { align: 1 });
+
+  // 2. Itens (quantidade, nome e subtotal)
+  addText(padTwoCols("#  DESCRICAO", "VL TOTAL"), { bold: 1, align: 0 });
+  addText(divider, { align: 1 });
+
+  receipt.items.forEach((item, index) => {
+    const num = String(index + 1).padStart(3, "0");
+    const nameLines = wrapText(`${num} ${item.product_name}`, LINE_WIDTH);
+    for (const nl of nameLines) {
+      addText(nl, { bold: 0, align: 0 });
+    }
+    const qtyDesc = `   ${item.quantity} un x R$ ${formatMoneyPlain(item.unit_price)}`;
+    const subStr = `R$ ${formatMoneyPlain(item.subtotal)}`;
+    addText(padTwoCols(qtyDesc, subStr), { bold: 0, align: 0 });
+  });
+
+  addText(divider, { align: 1 });
+
+  // 3. Totais e dados do cartão
+  const totalQty = receipt.items.reduce((acc, i) => acc + i.quantity, 0);
+  addText(padTwoCols("Qtd. total de itens", String(totalQty)), { align: 0 });
+  addText(`TOTAL: R$ ${formatMoneyPlain(receipt.total)}`, {
+    bold: 1,
+    align: 1,
+    format: 1,
+  });
+  addText(padTwoCols("FORMA PAGAMENTO", "CARTAO NFC"), { align: 0 });
+  addText(padTwoCols("TITULAR", receipt.cardName.toUpperCase()), { align: 0 });
+  if (receipt.newBalance !== undefined) {
+    addText(
+      padTwoCols("SALDO RESTANTE", `R$ ${formatMoneyPlain(receipt.newBalance)}`),
+      { align: 0 }
+    );
+  }
+
+  addText(divider, { align: 1 });
+
+  // 4. Dados fictícios da NFC-e
+  addText("Consulte pela Chave de Acesso:", { align: 1 });
+  for (const keyLine of wrapText(receipt.accessKey, LINE_WIDTH)) {
+    addText(keyLine, { align: 1 });
+  }
+  addText(`NFC-e n. ${receipt.receiptNumber}  Serie 001`, { align: 1 });
+  const dt = new Date(receipt.timestamp);
+  const dtStr = `${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR")}`;
+  addText(`Emissao: ${dtStr}`, { align: 1 });
+
+  // 5. QR Code apontando para /obrigado
+  const qrUrl = buildReceiptQrUrl(receipt, settings);
+  if (qrUrl) {
+    commands.push({
+      type: 3,
+      value: qrUrl,
+      size: 20,
+      align: 1,
+    });
+    addText("APONTE A CAMERA P/ O QR CODE!", { bold: 1, align: 1 });
+  }
+
+  addText(divider, { align: 1 });
+
+  // 6. Rodapé de agradecimento + quebras de linha para corte
+  addText("MERCADINHO DE BRINQUEDO", { bold: 1, align: 1 });
+  for (const fl of wrapText(
+    settings.receipt_footer || "Obrigado pela preferencia! Volte sempre!",
+    LINE_WIDTH
+  )) {
+    addText(fl, { align: 1 });
+  }
+  addText("Sem valor fiscal - So diversao!", { align: 1 });
+  addText("\n\n\n", { bold: 0, align: 0, format: 0 });
+
+  return commands;
+}
+
+/** Monta a URL do esquema local `my.bluetoothprint.scheme://` */
+export function buildBluetoothPrintSchemeUrl(
+  receipt: ThermalReceiptData,
+  settings: StoreSettings
+): string {
+  const commands = buildBluetoothPrintCommands(receipt, settings);
+  return "my.bluetoothprint.scheme://" + encodeURIComponent(JSON.stringify(commands));
+}
+
