@@ -519,12 +519,45 @@ export function buildBluetoothPrintCommands(
   return commands;
 }
 
-/** Monta a URL do esquema local `my.bluetoothprint.scheme://` */
+/**
+ * Monta a URL oficial do esquema local do app "Bluetooth Print" (Mate Technologies):
+ * `my.bluetoothprint.scheme://https://<dominio>/api/bluetooth-print?d=<base64url>`
+ * O app busca o JSON (com logo + cupom + QR Code) direto nessa rota e imprime na hora!
+ */
 export function buildBluetoothPrintSchemeUrl(
   receipt: ThermalReceiptData,
   settings: StoreSettings
 ): string {
-  const commands = buildBluetoothPrintCommands(receipt, settings);
-  return "my.bluetoothprint.scheme://" + encodeURIComponent(JSON.stringify(commands));
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://mini-mercado.vercel.app";
+
+  const compactPayload = {
+    sn: settings.store_name.slice(0, 45),
+    ss: (settings.store_subtitle || "").slice(0, 40),
+    rf: (settings.receipt_footer || "").slice(0, 80),
+    hl: Boolean(settings.logo_data_url),
+    rn: receipt.receiptNumber,
+    ak: receipt.accessKey,
+    cn: receipt.cardName.slice(0, 32),
+    nb: receipt.newBalance,
+    tot: Number(receipt.total),
+    ts: receipt.timestamp,
+    it: receipt.items.map((i) => ({
+      n: i.product_name.slice(0, 40),
+      q: i.quantity,
+      u: Number(i.unit_price),
+      s: Number(i.subtotal),
+    })),
+  };
+
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(compactPayload));
+  const base64Url = uint8ArrayToBase64(jsonBytes)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+
+  return `my.bluetoothprint.scheme://${origin}/api/bluetooth-print?d=${base64Url}`;
 }
 
