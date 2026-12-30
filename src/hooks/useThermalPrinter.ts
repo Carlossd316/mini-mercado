@@ -9,7 +9,17 @@ import {
 } from "@/lib/escpos";
 import type { StoreSettings } from "@/lib/storeSettings";
 
-export type PrinterMode = "bluetooth" | "bluetoothprint" | "rawbt" | "system";
+export type PrinterMode =
+  | "android_native"
+  | "bluetooth"
+  | "bluetoothprint"
+  | "rawbt"
+  | "system";
+
+export interface PairedBluetoothPrinter {
+  name: string;
+  address: string;
+}
 
 const PRINTER_MODE_KEY = "mini_mercado_printer_mode_v1";
 
@@ -26,6 +36,11 @@ const KNOWN_PRINTER_SERVICES = [
 
 export function useThermalPrinter() {
   const [mode, setModeState] = useState<PrinterMode>("bluetooth");
+  const [isAndroidApp, setIsAndroidApp] = useState(false);
+  const [pairedPrinters, setPairedPrinters] = useState<PairedBluetoothPrinter[]>([]);
+  const [selectedNativePrinter, setSelectedNativePrinter] =
+    useState<PairedBluetoothPrinter | null>(null);
+
   const [btSupported, setBtSupported] = useState(false);
   const [connectedName, setConnectedName] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -36,10 +51,75 @@ export function useThermalPrinter() {
   const deviceRef = useRef<BluetoothDevice | null>(null);
   const characteristicRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
 
+  const refreshPairedPrinters = useCallback(() => {
+    if (typeof window === "undefined" || !window.AndroidPrinter?.isAvailable()) {
+      return;
+    }
+    try {
+      const rawList = window.AndroidPrinter.listPairedPrinters();
+      const parsed = JSON.parse(rawList) as PairedBluetoothPrinter[];
+      if (Array.isArray(parsed)) {
+        setPairedPrinters(parsed);
+      }
+
+      const rawSaved = window.AndroidPrinter.getSavedPrinter();
+      if (rawSaved) {
+        const savedObj = JSON.parse(rawSaved) as PairedBluetoothPrinter | null;
+        if (savedObj && savedObj.address) {
+          setSelectedNativePrinter(savedObj);
+          setConnectedName(savedObj.name || savedObj.address);
+        }
+      }
+    } catch {
+      // Ignora erro de parse caso permissão Bluetooth ainda não tenha sido concedida
+    }
+  }, []);
+
+  const selectNativePrinter = useCallback((printer: PairedBluetoothPrinter) => {
+    if (typeof window !== "undefined" && window.AndroidPrinter?.isAvailable()) {
+      window.AndroidPrinter.savePrinter(printer.address, printer.name);
+    }
+    setSelectedNativePrinter(printer);
+    setConnectedName(printer.name || printer.address);
+    setModeState("android_native");
+    if (typeof window !== "undefined") {
+      localStorage.setItem(PRINTER_MODE_KEY, "android_native");
+    }
+    setErrorMessage(null);
+    setStatusMessage(`Impressora selecionada: ${printer.name}`);
+  }, []);
+
+  const requestNativeBluetoothPermissions = useCallback(() => {
+    if (typeof window !== "undefined" && window.AndroidPrinter?.isAvailable()) {
+      window.__onAndroidBluetoothPermResult = (granted: boolean) => {
+        if (granted) {
+          refreshPairedPrinters();
+          setStatusMessage("Permissão Bluetooth liberada!");
+        } else {
+          setErrorMessage(
+            "Permissão de Dispositivos Próximos (Bluetooth) negada. Libere nas configurações do Android."
+          );
+        }
+      };
+      window.AndroidPrinter.requestBluetoothPermissions();
+    }
+  }, [refreshPairedPrinters]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    const nativeAvailable = Boolean(window.AndroidPrinter?.isAvailable());
+    setIsAndroidApp(nativeAvailable);
+
     const supported = Boolean(navigator.bluetooth);
     setBtSupported(supported);
+
+    if (nativeAvailable) {
+      refreshPairedPrinters();
+      setModeState("android_native");
+      localStorage.setItem(PRINTER_MODE_KEY, "android_native");
+      return;
+    }
 
     const saved = localStorage.getItem(PRINTER_MODE_KEY) as PrinterMode | null;
     if (
@@ -52,7 +132,7 @@ export function useThermalPrinter() {
     } else {
       setModeState(supported ? "bluetooth" : "system");
     }
-  }, []);
+  }, [refreshPairedPrinters]);
 
   const setMode = useCallback((next: PrinterMode) => {
     setModeState(next);
@@ -76,7 +156,7 @@ export function useThermalPrinter() {
   const connectBluetooth = useCallback(async (): Promise<boolean> => {
     if (typeof navigator === "undefined" || !navigator.bluetooth) {
       setErrorMessage(
-        "Web Bluetooth não disponível neste navegador. Use Chrome no Android/PC, ou escolha RawBT (Android) / Impressora do Sistema."
+        "Web Bluetooth não disponível neste navegador. Use o App Android Nativo, Bluetooth Print ou Impressora do Sistema."
       );
       return false;
     }
@@ -117,7 +197,7 @@ export function useThermalPrinter() {
       if (!writableChar) {
         server.disconnect();
         throw new Error(
-          "Impressora pareada, mas usa Bluetooth Clássico (SPP). No Android, selecione o modo 'Bluetooth Print (Android — Gratuito)' ou 'RawBT'; no PC use 'Impressora do Sistema (58mm)'."
+          "Impressora pareada, mas usa Bluetooth Clássico (SPP). Use o APK nativo do app ou selecione 'Bluetooth Print (Android — Gratuito)'."
         );
       }
 
@@ -150,12 +230,11 @@ export function useThermalPrinter() {
     }
   }, [setMode]);
 
-  /** Envia bytes ESC/POS em pequenos pacotes para não estourar o buffer da 58M-BT */
   const sendBytesViaBle = async (
     ch: BluetoothRemoteGATTCharacteristic,
     data: Uint8Array
   ) => {
-    const chunkSize = 80; // Seguro para maioria dos módulos BLE 58M-BT
+    const chunkSize = 80;
     for (let offset = 0; offset < data.length; offset += chunkSize) {
       const slice = data.slice(offset, offset + chunkSize);
       if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) {
@@ -171,10 +250,11 @@ export function useThermalPrinter() {
 
   /**
    * Imprime o cupom fiscal fictício de acordo com o modo ativo:
-   * - bluetooth: envia ESC/POS direto para a 58M-BT via BLE (conecta se ainda não estiver conectada)
-   * - bluetoothprint: envia JSON de comandos via `my.bluetoothprint.scheme://` para o app gratuito Bluetooth Print (Android)
-   * - rawbt: envia ESC/POS em Base64 direto para o app RawBT no Android (Bluetooth Clássico SPP)
-   * - system: aciona window.print() com o layout térmico 58mm pronto
+   * - android_native: envia ESC/POS direto pelo Bluetooth Clássico (SPP) no APK sem sair da tela!
+   * - bluetooth: envia ESC/POS via BLE direto no Chrome
+   * - bluetoothprint: envia via esquema `my.bluetoothprint.scheme://` (Thermer)
+   * - rawbt: envia ESC/POS Base64 via `rawbt:base64,...`
+   * - system: aciona window.print() com layout térmico 58mm
    */
   const printReceipt = useCallback(
     async (
@@ -199,7 +279,6 @@ export function useThermalPrinter() {
 
         if (activeMode === "bluetoothprint") {
           const schemeUrl = buildBluetoothPrintSchemeUrl(receipt, settings);
-          // Dispara via clique em link <a> síncrono para o Chrome Android não bloquear o esquema
           const a = document.createElement("a");
           a.href = schemeUrl;
           a.style.display = "none";
@@ -212,6 +291,53 @@ export function useThermalPrinter() {
         }
 
         const escPosBytes = await buildEscPosReceiptBytes(receipt, settings);
+
+        if (activeMode === "android_native") {
+          if (typeof window === "undefined" || !window.AndroidPrinter?.isAvailable()) {
+            throw new Error("Disponível apenas dentro do aplicativo Android instalado.");
+          }
+
+          let target = selectedNativePrinter;
+          if (!target) {
+            const rawSaved = window.AndroidPrinter.getSavedPrinter();
+            if (rawSaved) {
+              target = JSON.parse(rawSaved) as PairedBluetoothPrinter;
+            }
+          }
+
+          if (!target || !target.address) {
+            throw new Error(
+              "Selecione sua impressora (ex: KA-1445) na lista em 'Impressora' primeiro."
+            );
+          }
+
+          setStatusMessage(`Imprimindo direto em ${target.name}...`);
+          const base64 = uint8ArrayToBase64(escPosBytes);
+
+          const result = await new Promise<{ ok: boolean; msg: string }>((resolve) => {
+            const timer = setTimeout(() => {
+              resolve({
+                ok: false,
+                msg: "Tempo esgotado ao conectar na impressora. Verifique se ela está ligada.",
+              });
+            }, 15000);
+
+            window.__onAndroidPrintResult = (ok: boolean, message: string) => {
+              clearTimeout(timer);
+              resolve({ ok, msg: message });
+            };
+
+            window.AndroidPrinter!.printBase64(target!.address, base64);
+          });
+
+          if (!result.ok) {
+            throw new Error(result.msg || "Erro ao enviar para a impressora Bluetooth.");
+          }
+
+          setStatusMessage(`Impresso com sucesso em ${target.name}!`);
+          setPrinting(false);
+          return true;
+        }
 
         if (activeMode === "rawbt") {
           const base64 = uint8ArrayToBase64(escPosBytes);
@@ -251,12 +377,18 @@ export function useThermalPrinter() {
         return false;
       }
     },
-    [mode, connectBluetooth]
+    [mode, connectBluetooth, selectedNativePrinter]
   );
 
   return {
     mode,
     setMode,
+    isAndroidApp,
+    pairedPrinters,
+    selectedNativePrinter,
+    refreshPairedPrinters,
+    selectNativePrinter,
+    requestNativeBluetoothPermissions,
     btSupported,
     connectedName,
     connecting,
@@ -272,4 +404,3 @@ export function useThermalPrinter() {
     },
   };
 }
-

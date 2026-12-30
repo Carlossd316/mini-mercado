@@ -2020,7 +2020,9 @@ export default function CaixaPage() {
                   className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-200"
                 >
                   <Bluetooth className="h-3 w-3 text-blue-600" />
-                  {printer.mode === "bluetooth"
+                  {printer.mode === "android_native"
+                    ? printer.selectedNativePrinter?.name || "Bluetooth Nativo"
+                    : printer.mode === "bluetooth"
                     ? printer.connectedName || "BT 58mm"
                     : printer.mode === "bluetoothprint"
                     ? "Bluetooth Print"
@@ -2105,6 +2107,99 @@ export default function CaixaPage() {
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Modo de Impressão Automática
               </p>
+
+              {/* MODO NATIVO DO APK ANDROID (Bluetooth Clássico SPP silencioso!) */}
+              {printer.isAndroidApp && (
+                <div
+                  className={`w-full rounded-2xl border-2 p-3.5 text-left transition ${
+                    printer.mode === "android_native"
+                      ? "border-emerald-500 bg-emerald-50/80"
+                      : "border-slate-200 bg-slate-50/60"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      printer.setMode("android_native");
+                      printer.refreshPairedPrinters();
+                    }}
+                    className="w-full text-left"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-sm font-black text-emerald-900">
+                        <Bluetooth className="h-4 w-4 text-emerald-600" />
+                        App Nativo — Bluetooth Direto (Silencioso)
+                      </span>
+                      <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        Ativo no APK
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-emerald-800">
+                      Imprime direto na KA-1445 em segundo plano com logo + QR Code, sem sair do Supermercado Pi-Du e sem nenhum app extra!
+                    </p>
+                  </button>
+
+                  {printer.mode === "android_native" && (
+                    <div className="mt-3 space-y-2 border-t border-emerald-200/80 pt-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase text-emerald-900">
+                          Impressoras Pareadas no Android:
+                        </span>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={printer.requestNativeBluetoothPermissions}
+                            className="rounded-lg bg-white px-2 py-1 text-[10px] font-bold text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                          >
+                            Permissão BT
+                          </button>
+                          <button
+                            type="button"
+                            onClick={printer.refreshPairedPrinters}
+                            className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-bold text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                          >
+                            <RefreshCw className="h-3 w-3" /> Atualizar
+                          </button>
+                        </div>
+                      </div>
+
+                      {printer.pairedPrinters.length === 0 ? (
+                        <p className="rounded-xl bg-white p-2.5 text-xs text-slate-600 border border-emerald-100">
+                          Nenhum dispositivo encontrado. Pareie a <strong>KA-1445</strong> no Bluetooth do Android, toque em <strong>Permissão BT</strong> e depois em <strong>Atualizar</strong>.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto">
+                          {printer.pairedPrinters.map((dev) => {
+                            const selected =
+                              printer.selectedNativePrinter?.address === dev.address;
+                            return (
+                              <button
+                                key={dev.address}
+                                type="button"
+                                onClick={() => printer.selectNativePrinter(dev)}
+                                className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                                  selected
+                                    ? "border-emerald-600 bg-emerald-600 text-white font-extrabold"
+                                    : "border-emerald-200 bg-white text-slate-800 hover:bg-emerald-50 font-bold"
+                                }`}
+                              >
+                                <span className="truncate">{dev.name}</span>
+                                <span
+                                  className={`font-mono text-[10px] ${
+                                    selected ? "text-emerald-100" : "text-slate-400"
+                                  }`}
+                                >
+                                  {selected ? "Selecionada ✓" : dev.address}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button
                 type="button"

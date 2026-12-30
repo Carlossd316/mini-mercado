@@ -84,7 +84,8 @@ export function useWebNFC() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const supported = "NDEFReader" in window;
+    const supported =
+      "NDEFReader" in window || Boolean(window.AndroidNFC?.isAvailable());
     setIsSupported(supported);
     setIsSecureContext(window.isSecureContext);
     if (!supported) {
@@ -92,6 +93,7 @@ export function useWebNFC() {
     }
     return () => {
       abortControllerRef.current?.abort();
+      window.AndroidNFC?.stopScan();
     };
   }, []);
 
@@ -99,6 +101,10 @@ export function useWebNFC() {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
+    }
+    if (typeof window !== "undefined" && window.AndroidNFC?.isAvailable()) {
+      window.AndroidNFC.stopScan();
+      window.__onAndroidNfcRead = undefined;
     }
     setStatus((prev) => (prev === "unsupported" ? "unsupported" : "idle"));
   }, []);
@@ -114,6 +120,48 @@ export function useWebNFC() {
       onReading?: (result: ScannedTagResult) => void;
       onError?: (message: string) => void;
     }): Promise<ScannedTagResult | null> => {
+      if (typeof window !== "undefined" && window.AndroidNFC?.isAvailable()) {
+        setError(null);
+        setStatus("scanning");
+        return await new Promise<ScannedTagResult | null>((resolve) => {
+          window.__onAndroidNfcRead = (serialHex: string, textPayload: string) => {
+            const serialNumber = normalizeNfcUid(serialHex || "");
+            let payload: NfcTagPayload | null = null;
+            if (textPayload) {
+              try {
+                const parsed = JSON.parse(textPayload) as Partial<NfcTagPayload>;
+                if (parsed && parsed.v === 1) {
+                  payload = {
+                    v: 1,
+                    uid: typeof parsed.uid === "string" ? parsed.uid : "",
+                    name: typeof parsed.name === "string" ? parsed.name : "",
+                    balance: typeof parsed.balance === "number" ? parsed.balance : 0,
+                    reset: Boolean(parsed.reset),
+                  };
+                }
+              } catch {}
+            }
+            const isVirgin = !payload || Boolean(payload.reset);
+            const result: ScannedTagResult = {
+              serialNumber,
+              payload: payload?.reset ? null : payload,
+              rawText: textPayload || null,
+              isVirgin,
+            };
+            setLastTag(result);
+            setError(null);
+            options?.onReading?.(result);
+            if (!options?.continuous) {
+              setStatus("success");
+              window.AndroidNFC?.stopScan();
+              window.__onAndroidNfcRead = undefined;
+              resolve(result);
+            }
+          };
+          window.AndroidNFC!.startScan();
+        });
+      }
+
       if (typeof window === "undefined" || !("NDEFReader" in window) || !window.NDEFReader) {
         const msg =
           "Web NFC não disponível neste dispositivo/navegador. Use Chrome no Android (HTTPS) ou selecione manualmente / use leitor RFID USB-C.";
@@ -197,6 +245,37 @@ export function useWebNFC() {
    * Formato: { "v": 1, "uid": "<serialNumber>", "name": "<holder_name>", "balance": <saldo> }
    */
   const writeTag = useCallback(async (data: WriteTagInput): Promise<boolean> => {
+    const payload: NfcTagPayload = {
+      v: 1,
+      uid: normalizeNfcUid(data.uid),
+      name: data.name.trim(),
+      balance: Number(Number(data.balance).toFixed(2)),
+    };
+
+    if (typeof window !== "undefined" && window.AndroidNFC?.isAvailable()) {
+      setError(null);
+      setStatus("writing");
+      return await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => {
+          setStatus("error");
+          setError("Aproxime a etiqueta NFC para gravar.");
+          resolve(false);
+        }, 12000);
+        window.__onAndroidNfcWriteResult = (ok: boolean, message: string) => {
+          clearTimeout(timer);
+          if (ok) {
+            setStatus("success");
+            resolve(true);
+          } else {
+            setStatus("error");
+            setError(message || "Falha ao gravar na etiqueta NFC.");
+            resolve(false);
+          }
+        };
+        window.AndroidNFC!.writeText(JSON.stringify(payload));
+      });
+    }
+
     if (typeof window === "undefined" || !("NDEFReader" in window) || !window.NDEFReader) {
       setStatus("unsupported");
       setError("Gravação Web NFC requer Chrome no Android com HTTPS.");
@@ -205,13 +284,6 @@ export function useWebNFC() {
 
     setError(null);
     setStatus("writing");
-
-    const payload: NfcTagPayload = {
-      v: 1,
-      uid: normalizeNfcUid(data.uid),
-      name: data.name.trim(),
-      balance: Number(Number(data.balance).toFixed(2)),
-    };
 
     try {
       const ndef = new window.NDEFReader();
@@ -244,6 +316,32 @@ export function useWebNFC() {
    * para reaproveitamento administrativo.
    */
   const clearTag = useCallback(async (): Promise<boolean> => {
+    if (typeof window !== "undefined" && window.AndroidNFC?.isAvailable()) {
+      setError(null);
+      setStatus("writing");
+      return await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => {
+          setStatus("error");
+          setError("Aproxime a etiqueta NFC para limpar.");
+          resolve(false);
+        }, 12000);
+        window.__onAndroidNfcWriteResult = (ok: boolean, message: string) => {
+          clearTimeout(timer);
+          if (ok) {
+            setStatus("success");
+            resolve(true);
+          } else {
+            setStatus("error");
+            setError(message || "Falha ao limpar etiqueta NFC.");
+            resolve(false);
+          }
+        };
+        window.AndroidNFC!.writeText(
+          JSON.stringify({ v: 1, uid: "", name: "", balance: 0, reset: true })
+        );
+      });
+    }
+
     if (typeof window === "undefined" || !("NDEFReader" in window) || !window.NDEFReader) {
       setStatus("unsupported");
       setError("Formatação Web NFC requer Chrome no Android com HTTPS.");

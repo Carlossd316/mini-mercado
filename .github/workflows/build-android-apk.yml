@@ -1,0 +1,55 @@
+name: Build Android APK (Supermercado Pi-Du)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'URL da Vercel (opcional - padrão: https://mini-mercado-seven.vercel.app/)'
+        required: false
+        default: 'https://mini-mercado-seven.vercel.app/'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build Android APK (Debug — pronto para instalar)
+        working-directory: android-app
+        run: |
+          APP_URL_ARG="${{ github.event.inputs.app_url }}"
+          if [ -z "$APP_URL_ARG" ]; then
+            APP_URL_ARG="https://mini-mercado-seven.vercel.app/"
+          fi
+          gradle assembleDebug -PAPP_URL="$APP_URL_ARG" --no-daemon
+
+      - name: Rename APK
+        run: |
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk Supermercado-Pi-Du.apk
+          ls -lh Supermercado-Pi-Du.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Supermercado-Pi-Du-APK
+          path: Supermercado-Pi-Du.apk
+          retention-days: 30
+
