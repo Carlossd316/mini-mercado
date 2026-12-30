@@ -116,11 +116,11 @@ export async function GET(request: NextRequest) {
 
   const divider = "-".repeat(LINE_WIDTH);
 
-  // 1. Logo do mercadinho (apenas se PNG/JPEG — compatível 100% com Thermer)
+  // 1. Logo do mercadinho convertida em JPEG térmico nítido (fundo branco, 240px)
   if (payload.hl) {
     commands.push({
       type: 1,
-      path: `${origin}/api/store-logo?v=${Date.now()}`,
+      path: `${origin}/api/store-logo/logo.jpg?v=${Date.now()}`,
       align: 1,
     });
   }
