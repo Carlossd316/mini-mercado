@@ -13,9 +13,16 @@ on:
         required: false
         default: 'https://mini-mercado-seven.vercel.app/'
 
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-build
+  cancel-in-progress: true
+
 jobs:
   build-apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -53,3 +60,14 @@ jobs:
           path: Supermercado-Pi-Du.apk
           retention-days: 30
 
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-apk
+          name: Supermercado Pi-Du (Android APK)
+          body: |
+            Aplicativo Android leve (~3 MB) em tela cheia com impressão Bluetooth Clássico (SPP) silenciosa para impressora térmica 58mm (Kapbom KA-1445).
+
+            Clique em **Supermercado-Pi-Du.apk** abaixo para baixar direto no tablet ou celular!
+          files: Supermercado-Pi-Du.apk
+          make_latest: true
