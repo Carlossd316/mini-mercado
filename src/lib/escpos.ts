@@ -533,11 +533,17 @@ export function buildBluetoothPrintSchemeUrl(
       ? window.location.origin
       : "https://mini-mercado.vercel.app";
 
+  const logoIsStandardImage =
+    Boolean(settings.logo_data_url) &&
+    (settings.logo_data_url!.startsWith("data:image/png") ||
+      settings.logo_data_url!.startsWith("data:image/jpeg") ||
+      settings.logo_data_url!.startsWith("data:image/jpg"));
+
   const compactPayload = {
     sn: settings.store_name.slice(0, 45),
     ss: (settings.store_subtitle || "").slice(0, 40),
     rf: (settings.receipt_footer || "").slice(0, 80),
-    hl: Boolean(settings.logo_data_url),
+    hl: logoIsStandardImage,
     rn: receipt.receiptNumber,
     ak: receipt.accessKey,
     cn: receipt.cardName.slice(0, 32),

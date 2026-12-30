@@ -199,8 +199,14 @@ export function useThermalPrinter() {
 
         if (activeMode === "bluetoothprint") {
           const schemeUrl = buildBluetoothPrintSchemeUrl(receipt, settings);
-          window.location.href = schemeUrl;
-          setStatusMessage("Cupom enviado para o app Bluetooth Print!");
+          // Dispara via clique em link <a> síncrono para o Chrome Android não bloquear o esquema
+          const a = document.createElement("a");
+          a.href = schemeUrl;
+          a.style.display = "none";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setStatusMessage("Cupom enviado para o Thermer (Bluetooth Print)!");
           setPrinting(false);
           return true;
         }

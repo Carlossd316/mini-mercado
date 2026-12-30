@@ -146,8 +146,8 @@ export function processLogoFile(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("Arquivo de imagem inválido."));
       img.onload = () => {
-        const maxWidth = 480;
-        const maxHeight = 270;
+        const maxWidth = 360;
+        const maxHeight = 200;
         let { width, height } = img;
 
         const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
@@ -166,13 +166,7 @@ export function processLogoFile(file: File): Promise<string> {
         ctx.clearRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 
-        // WebP mantém transparência e fica 5x-10x mais leve para sincronizar em tempo real
-        const webp = canvas.toDataURL("image/webp", 0.85);
-        if (webp.startsWith("data:image/webp")) {
-          resolve(webp);
-          return;
-        }
-
+        // PNG / JPEG padrão (100% compatível com navegadores e impressora térmica Thermer)
         const preferPng =
           file.type === "image/png" ||
           file.type === "image/svg+xml" ||

@@ -116,7 +116,7 @@ export async function GET(request: NextRequest) {
 
   const divider = "-".repeat(LINE_WIDTH);
 
-  // 1. Logo do mercadinho (se configurada na personalização)
+  // 1. Logo do mercadinho (apenas se PNG/JPEG — compatível 100% com Thermer)
   if (payload.hl) {
     commands.push({
       type: 1,
@@ -222,7 +222,14 @@ export async function GET(request: NextRequest) {
   addText("Sem valor fiscal - So diversao!", { align: 1 });
   addText("\n\n\n", { bold: 0, align: 0, format: 0 });
 
-  return NextResponse.json(commands, {
+  // Mate Technologies (Thermer / Bluetooth Print) exige objeto JSON indexado
+  // equivalente ao `json_encode($a, JSON_FORCE_OBJECT)` do PHP: { "0": {...}, "1": {...} }
+  const forceObjectPayload: Record<string, Record<string, unknown>> = {};
+  commands.forEach((cmd, idx) => {
+    forceObjectPayload[String(idx)] = cmd;
+  });
+
+  return NextResponse.json(forceObjectPayload, {
     status: 200,
     headers: {
       "Cache-Control": "no-store, max-age=0",

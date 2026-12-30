@@ -839,7 +839,9 @@ export default function CaixaPage() {
       timestamp: nowIso,
     };
     setTestPrintReceipt(sample);
-    await new Promise((r) => setTimeout(r, 150));
+    if (printer.mode === "system") {
+      await new Promise((r) => setTimeout(r, 150));
+    }
     await triggerThermalPrint(sample);
   };
 
