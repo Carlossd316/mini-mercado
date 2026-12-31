@@ -20,7 +20,10 @@ import android.nfc.tech.NdefFormatable
 import android.os.Build
 import android.os.Bundle
 import android.util.Base64
+import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -28,13 +31,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -42,7 +38,7 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.Executors
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private val printExecutor = Executors.newSingleThreadExecutor()
@@ -55,40 +51,11 @@ class MainActivity : AppCompatActivity() {
     private var lastDetectedTag: Tag? = null
 
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+    private val cardMimeType = "application/vnd.minimercado.card"
 
-    private val filePickerLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val callback = fileUploadCallback
-        fileUploadCallback = null
-        if (callback == null) return@registerForActivityResult
-
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val dataUri = result.data?.data
-            if (dataUri != null) {
-                callback.onReceiveValue(arrayOf(dataUri))
-                return@registerForActivityResult
-            }
-            val clipData = result.data?.clipData
-            if (clipData != null && clipData.itemCount > 0) {
-                val uris = Array(clipData.itemCount) { idx -> clipData.getItemAt(idx).uri }
-                callback.onReceiveValue(uris)
-                return@registerForActivityResult
-            }
-        }
-        callback.onReceiveValue(null)
-    }
-
-    private val bluetoothPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        val granted = results.values.all { it }
-        runOnUiThread {
-            webView.evaluateJavascript(
-                "window.__onAndroidBluetoothPermResult && window.__onAndroidBluetoothPermResult($granted);",
-                null
-            )
-        }
+    companion object {
+        private const val REQ_FILE_PICKER = 1001
+        private const val REQ_BT_PERMS = 1002
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -96,7 +63,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         applyImmersiveFullscreen()
-
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
         webView = WebView(this).apply {
@@ -111,8 +77,10 @@ class MainActivity : AppCompatActivity() {
             settings.allowContentAccess = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.cacheMode = WebSettings.LOAD_DEFAULT
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.userAgentString = settings.userAgentString + " SupermercadoPiDuApp/1.0"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            }
+            settings.userAgentString = settings.userAgentString + " SupermercadoPiDuApp/1.3"
 
             addJavascriptInterface(AndroidPrinterBridge(), "AndroidPrinter")
             addJavascriptInterface(AndroidNfcBridge(), "AndroidNFC")
@@ -128,8 +96,11 @@ class MainActivity : AppCompatActivity() {
                     view: WebView?,
                     request: WebResourceRequest?
                 ): Boolean {
-                    val uri = request?.url ?: return false
-                    return handleExternalScheme(uri)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        val uri = request?.url ?: return false
+                        return handleExternalScheme(uri)
+                    }
+                    return false
                 }
 
                 private fun handleExternalScheme(uri: Uri): Boolean {
@@ -154,12 +125,16 @@ class MainActivity : AppCompatActivity() {
                     fileUploadCallback?.onReceiveValue(null)
                     fileUploadCallback = filePathCallback
                     return try {
-                        val intent = fileChooserParams?.createIntent()
-                            ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && fileChooserParams != null) {
+                            fileChooserParams.createIntent()
+                        } else {
+                            Intent(Intent.ACTION_GET_CONTENT).apply {
                                 addCategory(Intent.CATEGORY_OPENABLE)
                                 type = "image/*"
                             }
-                        filePickerLauncher.launch(intent)
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQ_FILE_PICKER)
                         true
                     } catch (_: Exception) {
                         fileUploadCallback = null
@@ -171,27 +146,72 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(webView)
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    finish()
-                }
-            }
-        })
-
-        // Solicita permissão Bluetooth no Android 12+ logo ao abrir para facilitar seleção da KA-1445
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasBluetoothConnectPermission()) {
-            bluetoothPermissionLauncher.launch(
+        // Solicita permissão Bluetooth no Android 12+ logo ao abrir
+        if (Build.VERSION.SDK_INT >= 31 && !hasBluetoothConnectPermission()) {
+            requestPermissions(
                 arrayOf(
                     Manifest.permission.BLUETOOTH_CONNECT,
                     Manifest.permission.BLUETOOTH_SCAN
-                )
+                ),
+                REQ_BT_PERMS
             )
         }
 
         webView.loadUrl(BuildConfig.APP_URL)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_FILE_PICKER) {
+            val callback = fileUploadCallback
+            fileUploadCallback = null
+            if (callback == null) return
+
+            if (resultCode == RESULT_OK && data != null) {
+                val dataUri = data.data
+                if (dataUri != null) {
+                    callback.onReceiveValue(arrayOf(dataUri))
+                    return
+                }
+                val clipData = data.clipData
+                if (clipData != null && clipData.itemCount > 0) {
+                    val uris = Array(clipData.itemCount) { idx -> clipData.getItemAt(idx).uri }
+                    callback.onReceiveValue(uris)
+                    return
+                }
+            }
+            callback.onReceiveValue(null)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_BT_PERMS) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            runOnUiThread {
+                webView.evaluateJavascript(
+                    "window.__onAndroidBluetoothPermResult && window.__onAndroidBluetoothPermResult($granted);",
+                    null
+                )
+            }
+        }
     }
 
     override fun onResume() {
@@ -218,31 +238,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyImmersiveFullscreen() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(false)
+                val controller = window.insetsController
+                if (controller != null) {
+                    controller.hide(
+                        WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+                    )
+                    controller.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_FULLSCREEN
+                )
+            }
+        } catch (_: Exception) {
+        }
     }
 
     private fun hasBluetoothConnectPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-        return ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.BLUETOOTH_CONNECT
-        ) == PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT < 31) return true
+        return checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
     private fun getBluetoothAdapter(): BluetoothAdapter? {
         val manager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        return manager?.adapter
+        @Suppress("DEPRECATION")
+        return manager?.adapter ?: BluetoothAdapter.getDefaultAdapter()
     }
 
     // -------------------------------------------------------------------------
-    // NFC NATIVO EM READER MODE (bloqueia 100% a tela "Nova marca digitalizada" do Android!)
+    // NFC NATIVO EM READER MODE (bloqueia 100% "Nova marca digitalizada")
     // -------------------------------------------------------------------------
-    private val cardMimeType = "application/vnd.minimercado.card"
-
     private fun enableNfcReaderMode() {
         val adapter = nfcAdapter ?: return
         if (!adapter.isEnabled) return
@@ -320,7 +356,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun writeTextToTag(tag: Tag, text: String) {
-        // Grava em MIME próprio (application/vnd.minimercado.card) para o Android NUNCA abrir "Nova marca digitalizada"
         val record = NdefRecord.createMime(cardMimeType, text.toByteArray(StandardCharsets.UTF_8))
         val message = NdefMessage(arrayOf(record))
         var ok = false
@@ -374,13 +409,14 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun requestBluetoothPermissions() {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (Build.VERSION.SDK_INT >= 31) {
                 runOnUiThread {
-                    bluetoothPermissionLauncher.launch(
+                    requestPermissions(
                         arrayOf(
                             Manifest.permission.BLUETOOTH_CONNECT,
                             Manifest.permission.BLUETOOTH_SCAN
-                        )
+                        ),
+                        REQ_BT_PERMS
                     )
                 }
             } else {
@@ -452,7 +488,6 @@ class MainActivity : AppCompatActivity() {
                     socket = connectSppSocket(device)
                     val out = socket.outputStream
 
-                    // Envia em blocos de 512 bytes com pequena pausa para nunca estourar o buffer da KA-1445
                     val chunkSize = 512
                     var offset = 0
                     while (offset < bytes.size) {
@@ -463,7 +498,6 @@ class MainActivity : AppCompatActivity() {
                         Thread.sleep(18)
                     }
 
-                    // Aguarda a impressora terminar de drenar o buffer antes de fechar o socket
                     Thread.sleep(400)
                     notifyPrintResult(true, "Impresso com sucesso!")
                 } catch (e: Exception) {
@@ -482,7 +516,6 @@ class MainActivity : AppCompatActivity() {
 
         @SuppressLint("MissingPermission")
         private fun connectSppSocket(device: BluetoothDevice): BluetoothSocket {
-            // Tentativa 1: RFCOMM seguro padrão SPP
             try {
                 val s = device.createRfcommSocketToServiceRecord(sppUuid)
                 s.connect()
@@ -490,7 +523,6 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
 
-            // Tentativa 2: RFCOMM inseguro (muito comum em impressoras térmicas 58mm)
             try {
                 val s = device.createInsecureRfcommSocketToServiceRecord(sppUuid)
                 s.connect()
@@ -498,7 +530,6 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {
             }
 
-            // Tentativa 3: canal RFCOMM 1 direto via reflection (fallback clássico KA-1445 / MPT-II)
             val method = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
             val fallbackSocket = method.invoke(device, 1) as BluetoothSocket
             fallbackSocket.connect()
@@ -555,11 +586,9 @@ class MainActivity : AppCompatActivity() {
                         return
                     }
                 } catch (_: Exception) {
-                    // Tag já foi afastada; aguarda próxima aproximação
                 }
             }
             pendingNfcWriteText = text
         }
     }
 }
-
