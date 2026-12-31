@@ -118,11 +118,21 @@ class MainActivity : AppCompatActivity() {
             addJavascriptInterface(AndroidNfcBridge(), "AndroidNFC")
 
             webViewClient = object : WebViewClient() {
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    if (url == null) return false
+                    return handleExternalScheme(Uri.parse(url))
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?
                 ): Boolean {
                     val uri = request?.url ?: return false
+                    return handleExternalScheme(uri)
+                }
+
+                private fun handleExternalScheme(uri: Uri): Boolean {
                     val scheme = uri.scheme?.lowercase() ?: ""
                     if (scheme == "http" || scheme == "https") {
                         return false
