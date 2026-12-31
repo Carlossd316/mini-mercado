@@ -3,7 +3,6 @@ package com.supermercadopidu.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -188,11 +187,11 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyImmersiveFullscreen()
-        enableNfcForegroundDispatch()
+        enableNfcReaderMode()
     }
 
     override fun onPause() {
-        disableNfcForegroundDispatch()
+        disableNfcReaderMode()
         super.onPause()
     }
 
@@ -230,40 +229,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     // -------------------------------------------------------------------------
-    // NFC NATIVO (NTAG215 — leitura de UID/NDEF e gravação)
+    // NFC NATIVO EM READER MODE (bloqueia 100% a tela "Nova marca digitalizada" do Android!)
     // -------------------------------------------------------------------------
-    private fun enableNfcForegroundDispatch() {
+    private val cardMimeType = "application/vnd.minimercado.card"
+
+    private fun enableNfcReaderMode() {
         val adapter = nfcAdapter ?: return
         if (!adapter.isEnabled) return
-        val intent = Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_MUTABLE
-        } else {
-            0
-        }
-        val pendingIntent = PendingIntent.getActivity(this, 0, intent, flags)
+        val flags = NfcAdapter.FLAG_READER_NFC_A or
+            NfcAdapter.FLAG_READER_NFC_B or
+            NfcAdapter.FLAG_READER_NFC_F or
+            NfcAdapter.FLAG_READER_NFC_V or
+            NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
         try {
-            adapter.enableForegroundDispatch(this, pendingIntent, null, null)
+            adapter.enableReaderMode(this, { tag -> handleDiscoveredTag(tag) }, flags, null)
         } catch (_: Exception) {
         }
     }
 
-    private fun disableNfcForegroundDispatch() {
+    private fun disableNfcReaderMode() {
         try {
-            nfcAdapter?.disableForegroundDispatch(this)
+            nfcAdapter?.disableReaderMode(this)
         } catch (_: Exception) {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        val tag: Tag? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
-        }
-        if (tag == null) return
+    private fun handleDiscoveredTag(tag: Tag) {
         lastDetectedTag = tag
 
         val textToWrite = pendingNfcWriteText
@@ -295,11 +286,15 @@ class MainActivity : AppCompatActivity() {
             val record = msg?.records?.firstOrNull()
             if (record != null && record.payload != null && record.payload.isNotEmpty()) {
                 val payload = record.payload
-                val langLen = payload[0].toInt() and 0x3F
-                if (payload.size > 1 + langLen) {
-                    String(payload, 1 + langLen, payload.size - 1 - langLen, StandardCharsets.UTF_8)
-                } else {
+                if (record.tnf == NdefRecord.TNF_MIME_MEDIA) {
                     String(payload, StandardCharsets.UTF_8)
+                } else {
+                    val langLen = payload[0].toInt() and 0x3F
+                    if (payload.size > 1 + langLen) {
+                        String(payload, 1 + langLen, payload.size - 1 - langLen, StandardCharsets.UTF_8)
+                    } else {
+                        String(payload, StandardCharsets.UTF_8)
+                    }
                 }
             } else {
                 ""
@@ -315,7 +310,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun writeTextToTag(tag: Tag, text: String) {
-        val record = NdefRecord.createTextRecord("pt", text)
+        // Grava em MIME próprio (application/vnd.minimercado.card) para o Android NUNCA abrir "Nova marca digitalizada"
+        val record = NdefRecord.createMime(cardMimeType, text.toByteArray(StandardCharsets.UTF_8))
         val message = NdefMessage(arrayOf(record))
         var ok = false
         var msg = "OK"
@@ -532,8 +528,7 @@ class MainActivity : AppCompatActivity() {
         fun writeText(text: String) {
             val recent = lastDetectedTag
             if (recent != null) {
-                // Tenta gravar imediatamente na tag se ainda estiver encostada
-                val record = NdefRecord.createTextRecord("pt", text)
+                val record = NdefRecord.createMime(cardMimeType, text.toByteArray(StandardCharsets.UTF_8))
                 val message = NdefMessage(arrayOf(record))
                 try {
                     val ndef = Ndef.get(recent)

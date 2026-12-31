@@ -291,8 +291,9 @@ export function useWebNFC() {
         {
           records: [
             {
-              recordType: "text",
-              data: JSON.stringify(payload),
+              recordType: "mime",
+              mediaType: "application/vnd.minimercado.card",
+              data: new TextEncoder().encode(JSON.stringify(payload)),
             },
           ],
         },
@@ -357,8 +358,11 @@ export function useWebNFC() {
         {
           records: [
             {
-              recordType: "text",
-              data: JSON.stringify({ v: 1, uid: "", name: "", balance: 0, reset: true }),
+              recordType: "mime",
+              mediaType: "application/vnd.minimercado.card",
+              data: new TextEncoder().encode(
+                JSON.stringify({ v: 1, uid: "", name: "", balance: 0, reset: true })
+              ),
             },
           ],
         },
