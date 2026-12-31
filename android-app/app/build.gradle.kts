@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.supermercadopidu.app"
-    compileSdk = 35
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.supermercadopidu.app"
         minSdk = 21
-        targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        targetSdk = 34
+        versionCode = 3
+        versionName = "1.2.0"
 
         val appUrl = (project.findProperty("APP_URL") as String?)
             ?: "https://mini-mercado-seven.vercel.app/"
@@ -20,18 +20,30 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
+        create("release") {
+            val keystoreFile = file("release.keystore")
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = (project.findProperty("KEYSTORE_PASS") as String?) ?: "pidu123456"
+                keyAlias = "pidu"
+                keyPassword = (project.findProperty("KEYSTORE_PASS") as String?) ?: "pidu123456"
+            }
             enableV1Signing = true
             enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("debug")
-        }
         release {
             isMinifyEnabled = false
+            isDebuggable = false
+            val keystoreFile = file("release.keystore")
+            signingConfig = if (keystoreFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -50,7 +62,6 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
 }
-

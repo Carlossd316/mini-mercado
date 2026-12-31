@@ -39,25 +39,39 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build Android APK (Debug — pronto para instalar)
+      - name: Generate Release Keystore (v1+v2+v3 Android 14 compatible)
+        working-directory: android-app/app
+        run: |
+          keytool -genkey -v \
+            -keystore release.keystore \
+            -alias pidu \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass pidu123456 \
+            -keypass pidu123456 \
+            -dname "CN=Supermercado Pi-Du, OU=App, O=MiniMercado, L=Brasil, ST=BR, C=BR"
+
+      - name: Build Signed Release APK (Android 5.0 a 14+)
         working-directory: android-app
         run: |
           APP_URL_ARG="${{ github.event.inputs.app_url }}"
           if [ -z "$APP_URL_ARG" ]; then
             APP_URL_ARG="https://mini-mercado-seven.vercel.app/"
           fi
-          gradle assembleDebug -PAPP_URL="$APP_URL_ARG" --no-daemon
+          gradle assembleRelease -PAPP_URL="$APP_URL_ARG" --no-daemon
 
-      - name: Rename APK
+      - name: Prepare APK files
         run: |
-          cp android-app/app/build/outputs/apk/debug/app-debug.apk Supermercado-Pi-Du.apk
-          ls -lh Supermercado-Pi-Du.apk
+          cp android-app/app/build/outputs/apk/release/app-release.apk SupermercadoPiDu.apk
+          cp android-app/app/build/outputs/apk/release/app-release.apk Supermercado-Pi-Du.apk
+          ls -lh SupermercadoPiDu.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Supermercado-Pi-Du-APK
-          path: Supermercado-Pi-Du.apk
+          path: SupermercadoPiDu.apk
           retention-days: 30
 
       - name: Publish Direct Download Release
@@ -66,8 +80,10 @@ jobs:
           tag_name: v1.0-apk
           name: Supermercado Pi-Du (Android APK)
           body: |
-            Aplicativo Android leve (~3 MB) em tela cheia com impressão Bluetooth Clássico (SPP) silenciosa para impressora térmica 58mm (Kapbom KA-1445).
+            Aplicativo Android Release assinado (v1+v2+v3, Android 5.0 a 14+) em tela cheia com impressão Bluetooth Clássico (SPP) silenciosa para impressora térmica 58mm (Kapbom KA-1445).
 
-            Clique em **Supermercado-Pi-Du.apk** abaixo para baixar direto no tablet ou celular!
-          files: Supermercado-Pi-Du.apk
+            Clique em **SupermercadoPiDu.apk** abaixo para baixar direto no tablet ou celular!
+          files: |
+            SupermercadoPiDu.apk
+            Supermercado-Pi-Du.apk
           make_latest: true
